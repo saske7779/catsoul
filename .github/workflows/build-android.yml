@@ -1,0 +1,173 @@
+name: Build CatSoul APK
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: catsoul-android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.4.1
+  GODOT_RELEASE: 4.4.1-stable
+  ANDROID_PLATFORM: android-34
+  ANDROID_BUILD_TOOLS: 34.0.0
+  APK_MAX_BYTES: 60000000
+
+jobs:
+  android:
+    name: Exportar APK Android (arm64-v8a)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar plataforma y build-tools de Android
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n1)"
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;${ANDROID_PLATFORM}" "build-tools;${ANDROID_BUILD_TOOLS}" > /dev/null
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          ls "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
+
+      - name: Instalar Godot 4.4.1 y plantillas de exportación
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          curl -4 -sSL --retry 4 --retry-all-errors -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
+          unzip -q -o /tmp/godot.zip -d /tmp/godot_bin
+          install -m 0755 "/tmp/godot_bin/Godot_v${GODOT_RELEASE}_linux.x86_64" "$HOME/.local/bin/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          curl -4 -sSL --retry 4 --retry-all-errors -o /tmp/templates.tpz \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_export_templates.tpz"
+          # Solo se necesitan las plantillas de Android y el version.txt
+          unzip -q -o /tmp/templates.tpz "templates/android_*" "templates/version.txt" -d /tmp/godot_templates
+          cp /tmp/godot_templates/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          ls -lh "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          "$HOME/.local/bin/godot" --version
+
+      - name: Generar música y efectos de sonido (WAV -> OGG Vorbis)
+        run: bash tools/build_audio.sh
+
+      - name: Crear keystore de depuración
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -v -keystore "$HOME/debug.keystore" -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US"
+          ls -l "$HOME/debug.keystore"
+
+      - name: Primera ejecución del editor (crear configuración e importar recursos)
+        run: |
+          set -euo pipefail
+          godot --headless --editor --quit || true
+          python3 tools/ci_editor_settings.py
+          tail -n 8 "$HOME/.config/godot/editor_settings-4.4.tres"
+          rm -rf .godot
+          godot --headless --import 2>&1 | tail -n 30 || true
+
+      - name: Comprobar scripts y escenas
+        run: godot --headless --path . --script res://tools/check_scripts.gd
+
+      - name: Exportar APK release
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          godot --headless --path . --export-release "Android" build/CatSoul.apk 2>&1 | tee /tmp/export.log
+          if [ ! -f build/CatSoul.apk ]; then
+            echo "::error::No se generó build/CatSoul.apk"
+            grep -iE "error|failed|missing" /tmp/export.log | tail -n 40 || true
+            exit 1
+          fi
+          ls -lh build/CatSoul.apk
+          unzip -l build/CatSoul.apk | head -n 30
+          SIZE="$(stat -c%s build/CatSoul.apk)"
+          echo "APK_BYTES=$SIZE" >> "$GITHUB_ENV"
+          if [ "$SIZE" -gt "$APK_MAX_BYTES" ]; then
+            echo "::error::El APK supera los 60 MB ($SIZE bytes)"
+            exit 1
+          fi
+
+      - name: Subir APK como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: CatSoul-apk-${{ github.run_number }}
+          path: build/CatSoul.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Enviar APK a Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TELEGRAM_BOT_TOKEN:-}" ] || [ -z "${TELEGRAM_CHAT_ID:-}" ]; then
+            echo "::warning::Faltan los secretos TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID; se omite el envío por Telegram."
+            exit 0
+          fi
+          VERSION="$(grep -E '^config/version=' project.godot | sed -E 's/.*"(.*)".*/\1/')"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          REF_NAME="${GITHUB_REF_NAME}"
+          API="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
+          CHAT_ID="$(echo "${TELEGRAM_CHAT_ID}" | cut -d',' -f1 | tr -d ' ')"
+          NAME="CatSoul-${VERSION}-${SHORT_SHA}.apk"
+          CAPTION="CatSoul v${VERSION} - APK Android arm64 (${REF_NAME}, ${SHORT_SHA})"
+          echo "Enviando ${NAME} ($(du -h build/CatSoul.apk | cut -f1)) a Telegram..."
+          curl -4 -sS --retry 4 --retry-all-errors -m 180 -X POST "${API}/sendDocument" \
+            -F "chat_id=${CHAT_ID}" \
+            -F "caption=${CAPTION}" \
+            -F "document=@build/CatSoul.apk;filename=${NAME}" > /tmp/tg_resp.json
+          cat /tmp/tg_resp.json | head -c 400; echo
+          grep -q '"ok":true' /tmp/tg_resp.json || { echo "::error::Telegram respondió con error"; exit 1; }
+
+      - name: Publicar release (solo tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          TITLE="CatSoul ${TAG} - APK Android"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" build/CatSoul.apk --clobber
+          else
+            gh release create "$TAG" build/CatSoul.apk --title "$TITLE" --generate-notes
+          fi
+
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "## CatSoul — Android"
+            echo ""
+            echo "- Rama/tag: \`${GITHUB_REF_NAME}\`"
+            echo "- Commit: \`${GITHUB_SHA::7}\`"
+            if [ -f build/CatSoul.apk ]; then
+              echo "- APK: $(du -h build/CatSoul.apk | cut -f1) ($(stat -c%s build/CatSoul.apk) bytes)"
+            else
+              echo "- APK: no generado"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

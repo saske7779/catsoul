@@ -1,0 +1,26 @@
+# Godot
+.godot/
+*.translation
+export_credentials.cfg
+*.import
+
+# Compilados
+build/
+*.apk
+*.aab
+*.pck
+
+# Audio intermedio / generado en CI (ver tools/build_audio.sh)
+assets/audio/_wav/
+assets/audio/music/*.ogg
+assets/audio/sfx/*.ogg
+!assets/audio/music/.gitkeep
+!assets/audio/sfx/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+
+# Sistema
+.DS_Store
+Thumbs.db
