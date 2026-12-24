@@ -71,6 +71,15 @@ jobs:
           ls -lh "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
           "$HOME/.local/bin/godot" --version
 
+      - name: Instalar ffmpeg (con libvorbis)
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+
       - name: Generar música y efectos de sonido (WAV -> OGG Vorbis)
         run: bash tools/build_audio.sh
 
