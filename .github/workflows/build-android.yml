@@ -111,6 +111,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
+          # La exportación "release" de Godot no usa el keystore de depuración del editor:
+          # se le pasa el keystore por variables de entorno (nunca se versiona).
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$HOME/debug.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="androiddebugkey"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="android"
           godot --headless --path . --export-release "Android" build/CatSoul.apk 2>&1 | tee /tmp/export.log
           if [ ! -f build/CatSoul.apk ]; then
             echo "::error::No se generó build/CatSoul.apk"
