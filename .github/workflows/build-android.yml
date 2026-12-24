@@ -102,7 +102,10 @@ jobs:
           godot --headless --import 2>&1 | tail -n 30 || true
 
       - name: Comprobar scripts y escenas
-        run: godot --headless --path . --script res://tools/check_scripts.gd
+        run: |
+          set -o pipefail
+          godot --headless --path . res://tools/check_scripts.tscn 2>&1 | tee /tmp/check.log
+          grep -q "CHECK_OK" /tmp/check.log
 
       - name: Exportar APK release
         run: |

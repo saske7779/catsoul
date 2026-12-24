@@ -323,7 +323,7 @@ func _house(pos: Vector3, wall_col: Color, roof_col: Color, w: float, d: float, 
 	# Ventanas iluminadas
 	var win_col := Color(1.0, 0.84, 0.5)
 	for sx in [-1.0, 1.0]:
-		var wx := sx * (w * 0.5 - 0.68)
+		var wx: float = float(sx) * (w * 0.5 - 0.68)
 		var wy := 0.3 + h * 0.56
 		_part(n, MF.box_mesh(Vector3(0.24, 0.66, 0.08)), wood, Vector3(wx, wy, -d * 0.5 - 0.04))
 		_part(n, MF.box_mesh(Vector3(0.56, 0.24, 0.08)), wood, Vector3(wx, wy, -d * 0.5 - 0.04))

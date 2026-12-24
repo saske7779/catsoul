@@ -131,7 +131,7 @@ func close() -> void:
 
 
 func _on_visibility_changed() -> void:
-	if not is_visible_in_tree() and _open:
+	if not visible and _open:
 		_open = false
 		if _root != null:
 			_root.visible = false
