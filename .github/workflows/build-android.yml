@@ -107,6 +107,16 @@ jobs:
           godot --headless --path . res://tools/check_scripts.tscn 2>&1 | tee /tmp/check.log
           grep -q "CHECK_OK" /tmp/check.log
 
+      - name: Prueba de humo (instanciar todas las escenas sin ventana)
+        run: |
+          set -o pipefail
+          godot --headless --path . res://tools/smoke_test.tscn 2>&1 | tee /tmp/smoke.log
+          grep -q "SMOKE_OK" /tmp/smoke.log
+          if grep -nE "SCRIPT ERROR|Parse Error|Compile Error|ERROR:" /tmp/smoke.log; then
+            echo "::error::La prueba de humo registró errores (ver arriba)"
+            exit 1
+          fi
+
       - name: Exportar APK release
         run: |
           set -euo pipefail
