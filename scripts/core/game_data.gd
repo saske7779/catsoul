@@ -6,7 +6,7 @@ signal settings_changed
 signal leveled_up(new_level: int)
 
 const SAVE_PATH := "user://save.json"
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 
 var money: int = 60
 var level: int = 1
@@ -24,6 +24,18 @@ var dungeon_clears: int = 0
 var dungeon_best_time: float = 0.0
 var total_kills: int = 0
 var total_money_earned: int = 0
+# ---- Mascotas ----
+var owned_pets: Array = []
+var equipped_pet: String = ""
+# ---- Casas ----
+var owned_houses: Array = []
+var active_house: String = ""
+var house_furniture: Dictionary = {}
+var house_guests: Dictionary = {}
+# ---- Comida (mejora temporal) ----
+var food_buff: Dictionary = {}
+# ---- Compañeros (multijugador offline) ----
+var party: Array = []
 var settings: Dictionary = {
 	"quality": "auto",
 	"music": 0.7,
@@ -61,6 +73,14 @@ func default_state() -> Dictionary:
 		"dungeon_best_time": 0.0,
 		"total_kills": 0,
 		"total_money_earned": 0,
+		"owned_pets": [],
+		"equipped_pet": "",
+		"owned_houses": [],
+		"active_house": "",
+		"house_furniture": {},
+		"house_guests": {},
+		"food_buff": {},
+		"party": [],
 		"settings": {
 			"quality": "auto", "music": 0.7, "sfx": 0.85,
 			"joystick": 1.0, "camera": 1.0, "lang": "es",
@@ -93,6 +113,70 @@ func _assign(d: Dictionary) -> void:
 	dungeon_best_time = max(0.0, float(d.get("dungeon_best_time", 0.0)))
 	total_kills = max(0, int(d.get("total_kills", 0)))
 	total_money_earned = max(0, int(d.get("total_money_earned", 0)))
+
+	# ---- Mascotas ----
+	owned_pets = _clean_ids(d.get("owned_pets", []), _pet_ids(), [])
+	equipped_pet = str(d.get("equipped_pet", ""))
+	if not owned_pets.has(equipped_pet):
+		equipped_pet = ""
+
+	# ---- Casas ----
+	owned_houses = _clean_ids(d.get("owned_houses", []), _house_ids(), [])
+	active_house = str(d.get("active_house", ""))
+	if not owned_houses.has(active_house):
+		active_house = str(owned_houses[0]) if owned_houses.size() > 0 else ""
+	house_furniture = {}
+	var hf: Dictionary = d.get("house_furniture", {})
+	for hid in hf.keys():
+		var hkey := str(hid)
+		if not _house_ids().has(hkey):
+			continue
+		var slots: Array = []
+		var raw: Variant = hf[hid]
+		if raw is Array:
+			for it in raw:
+				var sid := str(it)
+				if sid != "" and Catalog.furniture(sid).is_empty():
+					sid = ""
+				slots.append(sid)
+		while slots.size() < Catalog.HOUSE_SLOTS:
+			slots.append("")
+		house_furniture[hkey] = slots.slice(0, Catalog.HOUSE_SLOTS)
+	house_guests = {}
+	var hg: Dictionary = d.get("house_guests", {})
+	for gid in hg.keys():
+		var gkey2 := str(gid)
+		if not _house_ids().has(gkey2):
+			continue
+		var glist: Array = []
+		var rawg: Variant = hg[gid]
+		if rawg is Array:
+			for g in rawg:
+				var gs := str(g)
+				if Catalog.GUESTS.has(gs) and not glist.has(gs) and glist.size() < 2:
+					glist.append(gs)
+		house_guests[gkey2] = glist
+
+	# ---- Comida ----
+	food_buff = {}
+	var fb: Dictionary = d.get("food_buff", {})
+	if not fb.is_empty() and float(fb.get("until", 0.0)) > Time.get_unix_time_from_system():
+		food_buff = {
+			"buff": str(fb.get("buff", "speed")),
+			"amount": clampf(float(fb.get("amount", 0.0)), 0.0, 2.0),
+			"until": float(fb.get("until", 0.0)),
+		}
+
+	# ---- Compañeros ----
+	var party_out: Array = []
+	var raw_party: Variant = d.get("party", [])
+	if raw_party is Array:
+		for p in raw_party:
+			var ps := str(p)
+			if not Catalog.companion(ps).is_empty() and not party_out.has(ps) and party_out.size() < 2:
+				party_out.append(ps)
+	party = party_out
+
 	var st: Dictionary = d.get("settings", {})
 	var q := str(st.get("quality", "auto"))
 	if not ["auto", "low", "medium", "high"].has(q):
@@ -121,6 +205,20 @@ func _weapon_ids() -> Array:
 	var out: Array = []
 	for w in Catalog.WEAPONS:
 		out.append(w["id"])
+	return out
+
+
+func _pet_ids() -> Array:
+	var out: Array = []
+	for p in Catalog.PETS:
+		out.append(p["id"])
+	return out
+
+
+func _house_ids() -> Array:
+	var out: Array = []
+	for h in Catalog.HOUSES:
+		out.append(h["id"])
 	return out
 
 
@@ -174,6 +272,14 @@ func save_game() -> void:
 		"dungeon_best_time": dungeon_best_time,
 		"total_kills": total_kills,
 		"total_money_earned": total_money_earned,
+		"owned_pets": owned_pets,
+		"equipped_pet": equipped_pet,
+		"owned_houses": owned_houses,
+		"active_house": active_house,
+		"house_furniture": house_furniture,
+		"house_guests": house_guests,
+		"food_buff": food_buff,
+		"party": party,
 		"settings": settings,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -235,7 +341,7 @@ func xp_progress() -> float:
 
 
 func max_hp() -> int:
-	return 100 + (level - 1) * 6 + health_tier * Catalog.HEALTH_PER_TIER
+	return 100 + (level - 1) * 6 + health_tier * Catalog.HEALTH_PER_TIER + int(round(bonus_hp()))
 
 
 func max_energy() -> int:
@@ -246,13 +352,83 @@ func weapon_stats() -> Dictionary:
 	return Catalog.weapon(equipped_weapon)
 
 
-## Multiplicadores (los sobrescriben las mascotas y la comida en versiones posteriores).
-func speed_multiplier() -> float:
+# ------------------------------------------------------ BONIFICACIONES ----
+func pet_data() -> Dictionary:
+	if equipped_pet == "":
+		return {}
+	return Catalog.pet(equipped_pet)
+
+
+## Bonus de la mascota equipada para "xp", "speed", "damage" o "money" (0.0 si no aplica).
+func pet_bonus(kind: String) -> float:
+	var pd := pet_data()
+	if pd.is_empty():
+		return 0.0
+	if str(pd.get("bonus", "")) == kind:
+		return float(pd.get("amount", 0.0))
+	return 0.0
+
+
+## Puntos fijos de vida extra de la mascota (espíritu).
+func bonus_hp() -> float:
+	return pet_bonus("hp")
+
+
+## Devuelve la mejora de comida activa {"buff","amount","until"} o {} si no hay.
+func active_food_buff() -> Dictionary:
+	if food_buff.is_empty():
+		return {}
+	if float(food_buff.get("until", 0.0)) <= Time.get_unix_time_from_system():
+		food_buff = {}
+		return {}
+	return food_buff
+
+
+func food_seconds_left() -> float:
+	var fb := active_food_buff()
+	if fb.is_empty():
+		return 0.0
+	return maxf(0.0, float(fb.get("until", 0.0)) - Time.get_unix_time_from_system())
+
+
+func food_multiplier(kind: String) -> float:
+	var fb := active_food_buff()
+	if not fb.is_empty() and str(fb.get("buff", "")) == kind:
+		return 1.0 + float(fb.get("amount", 0.0))
 	return 1.0
+
+
+func apply_food(food_id: String) -> bool:
+	var f := Catalog.food(food_id)
+	if f.is_empty():
+		return false
+	if not spend(int(f["price"])):
+		return false
+	var now := Time.get_unix_time_from_system()
+	food_buff = {
+		"buff": str(f["buff"]),
+		"amount": float(f["amount"]),
+		"until": now + float(f["duration"]),
+	}
+	save_game()
+	changed.emit()
+	return true
+
+
+func speed_multiplier() -> float:
+	return 1.0 + pet_bonus("speed") + (food_multiplier("speed") - 1.0)
 
 
 func damage_multiplier() -> float:
-	return 1.0
+	return 1.0 + pet_bonus("damage") + (food_multiplier("damage") - 1.0)
+
+
+func xp_multiplier() -> float:
+	return 1.0 + pet_bonus("xp") + (food_multiplier("xp") - 1.0)
+
+
+func money_multiplier() -> float:
+	return 1.0 + pet_bonus("money")
 
 
 func skin_data() -> Dictionary:
@@ -301,6 +477,29 @@ func equip_skin(id: String) -> void:
 func equip_weapon(id: String) -> void:
 	if owned_weapons.has(id):
 		equipped_weapon = id
+		save_game()
+		changed.emit()
+
+
+## Devuelve "ok", "owned" o "no_money".
+func buy_pet(id: String) -> String:
+	if owned_pets.has(id):
+		return "owned"
+	var p := Catalog.pet(id)
+	if p.is_empty():
+		return "no_money"
+	if not spend(int(p["price"])):
+		return "no_money"
+	owned_pets.append(id)
+	save_game()
+	changed.emit()
+	return "ok"
+
+
+## Equipa una mascota ("" para desequipar).
+func equip_pet(id: String) -> void:
+	if id == "" or owned_pets.has(id):
+		equipped_pet = id
 		save_game()
 		changed.emit()
 
@@ -361,6 +560,140 @@ func consume_potion() -> bool:
 	save_game()
 	changed.emit()
 	return true
+
+
+# --------------------------------------------------------------- CASAS ----
+func owns_house(id: String) -> bool:
+	return owned_houses.has(id)
+
+
+func house_price(id: String) -> int:
+	return int(Catalog.house(id).get("price", 0))
+
+
+## Devuelve "ok", "owned" o "no_money".
+func buy_house(id: String) -> String:
+	if owned_houses.has(id):
+		return "owned"
+	var h := Catalog.house(id)
+	if str(h.get("id", "")) != id:
+		return "no_money"
+	if not spend(int(h["price"])):
+		return "no_money"
+	owned_houses.append(id)
+	if not house_furniture.has(id):
+		house_furniture[id] = _empty_slots()
+	active_house = id
+	save_game()
+	changed.emit()
+	return "ok"
+
+
+func _empty_slots() -> Array:
+	var slots: Array = []
+	for i in Catalog.HOUSE_SLOTS:
+		slots.append("")
+	return slots
+
+
+## Lista de muebles (ids o "") de una casa, siempre de longitud HOUSE_SLOTS.
+func house_slots(house_id: String) -> Array:
+	if not house_furniture.has(house_id):
+		house_furniture[house_id] = _empty_slots()
+	var slots: Array = house_furniture[house_id]
+	while slots.size() < Catalog.HOUSE_SLOTS:
+		slots.append("")
+	return slots
+
+
+func house_slot_item(house_id: String, slot: int) -> String:
+	var slots := house_slots(house_id)
+	if slot < 0 or slot >= slots.size():
+		return ""
+	return str(slots[slot])
+
+
+## Devuelve "ok", "occupied", "no_money" o "bad".
+func buy_furniture(house_id: String, slot: int, furn_id: String) -> String:
+	if not owned_houses.has(house_id):
+		return "bad"
+	if slot < 0 or slot >= Catalog.HOUSE_SLOTS:
+		return "bad"
+	var furn := Catalog.furniture(furn_id)
+	if furn.is_empty():
+		return "bad"
+	var slots := house_slots(house_id)
+	if str(slots[slot]) != "":
+		return "occupied"
+	if not spend(int(furn["price"])):
+		return "no_money"
+	slots[slot] = furn_id
+	house_furniture[house_id] = slots
+	save_game()
+	changed.emit()
+	return "ok"
+
+
+## Quita el mueble de un slot y devuelve la mitad de su precio. Devuelve el id quitado o "".
+func remove_furniture(house_id: String, slot: int) -> String:
+	if not owned_houses.has(house_id):
+		return ""
+	var slots := house_slots(house_id)
+	if slot < 0 or slot >= slots.size():
+		return ""
+	var fid := str(slots[slot])
+	if fid == "":
+		return ""
+	slots[slot] = ""
+	house_furniture[house_id] = slots
+	var furn := Catalog.furniture(fid)
+	if not furn.is_empty():
+		add_money(maxi(0, int(furn["price"]) / 2))
+	save_game()
+	changed.emit()
+	return fid
+
+
+## Devuelve la lista de invitados (ids de GUESTS) que están en la casa.
+func guests_in(house_id: String) -> Array:
+	if not house_guests.has(house_id):
+		house_guests[house_id] = []
+	var g: Array = house_guests[house_id]
+	return g
+
+
+## Devuelve "ok", "already", "full" o "bad".
+func invite_guest(house_id: String, guest_id: String) -> String:
+	if not owned_houses.has(house_id) or not Catalog.GUESTS.has(guest_id):
+		return "bad"
+	var g := guests_in(house_id)
+	if g.has(guest_id):
+		return "already"
+	if g.size() >= 2:
+		return "full"
+	g.append(guest_id)
+	house_guests[house_id] = g
+	save_game()
+	changed.emit()
+	return "ok"
+
+
+# ------------------------------------------------- COMPAÑEROS (CO-OP) ----
+## Devuelve "added", "removed" o "full".
+func toggle_companion(id: String) -> String:
+	if Catalog.companion(id).is_empty():
+		return "full"
+	if party.has(id):
+		party.erase(id)
+		save_game()
+		changed.emit()
+		return "removed"
+	if party.size() >= 2:
+		return "full"
+	party.append(id)
+	save_game()
+	changed.emit()
+	return "added"
 
 
 # ----------------------------------------------------------- SETTINGS ----

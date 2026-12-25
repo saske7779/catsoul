@@ -13,8 +13,14 @@ const NPC_TEXTS := {
 	"guide": "npc_guide_text", "merchant": "npc_merchant_text",
 	"guardian": "npc_guardian_text", "kitten": "npc_kitten_text",
 }
-const SIGN_TEXTS := {"plaza": "sign_plaza", "forest": "sign_forest", "lake": "sign_lake", "ruins": "sign_ruins"}
-const SIGN_TITLES := {"plaza": "zone_plaza", "forest": "zone_forest", "lake": "zone_lake", "ruins": "zone_ruins"}
+const SIGN_TEXTS := {
+	"plaza": "sign_plaza", "forest": "sign_forest", "lake": "sign_lake", "ruins": "sign_ruins",
+	"market": "sign_market", "park": "sign_park", "beach": "sign_beach",
+}
+const SIGN_TITLES := {
+	"plaza": "zone_plaza", "forest": "zone_forest", "lake": "zone_lake", "ruins": "zone_ruins",
+	"market": "zone_market", "park": "zone_park", "beach": "zone_beach",
+}
 
 var kind: String = "sign"
 var id: String = ""
@@ -48,6 +54,8 @@ func setup(p_kind: String, p_id: String, p_data: Dictionary = {}) -> void:
 			_build_chest()
 		"portal":
 			_build_portal()
+		"house_door":
+			_build_house_door(str(data.get("house", "forest")))
 		_:
 			_build_sign(str(data.get("zone", "plaza")))
 
@@ -245,6 +253,43 @@ func _build_portal() -> void:
 		var extra := EnvKit.add_omni(self, Vector3(0, 4.8, -0.4), Color(1.0, 0.55, 0.9), 1.4, 9.0, false)
 		extra.name = "CrystalLight"
 	FX.ambient(self, Vector3(0, 2.0, 0), Color(0.72, 0.55, 1.0), Vector3(1.8, 1.7, 0.45), 14)
+
+
+# ----------------------------------------------------------- CASA (PUERTA) ----
+## Placa con huella, farolillos y candado flotante (si aún no es tuya) junto al escalón de la casa.
+func _build_house_door(house_id: String) -> void:
+	prompt_key = "house_enter"
+	icon_name = "interact"
+	radius = 3.2
+	var h := Catalog.house(house_id)
+	var style := Catalog.house_style(int(h.get("style", 0)))
+	var trim: Color = style.get("trim", Color(0.45, 0.3, 0.2))
+	var accent: Color = style.get("rug", Color(0.78, 0.34, 0.32))
+	var wall: Color = style.get("wall", Color(0.93, 0.85, 0.72))
+	# Poste con placa de huella a un lado del escalón
+	_p(self, MF.box_mesh(Vector3(0.3, 0.14, 0.3)), trim.darkened(0.2), Vector3(1.05, 0.07, 0.3))
+	_p(self, MF.cyl_mesh(0.06, 0.08, 1.5, 8), trim, Vector3(1.05, 0.82, 0.3))
+	_p(self, MF.box_mesh(Vector3(0.8, 0.56, 0.1)), wall, Vector3(1.05, 1.66, 0.3))
+	_p(self, MF.box_mesh(Vector3(0.9, 0.1, 0.16)), trim, Vector3(1.05, 1.98, 0.3))
+	_p(self, MF.box_mesh(Vector3(0.9, 0.1, 0.16)), trim, Vector3(1.05, 1.34, 0.3))
+	var paw_c := accent.lightened(0.15)
+	_p(self, MF.sphere_mesh(0.12, 8, 4), paw_c, Vector3(1.05, 1.58, 0.24), Vector3.ZERO, Vector3(1.1, 0.9, 0.45), 0.5)
+	for i in 3:
+		_p(self, MF.sphere_mesh(0.055, 6, 3), paw_c, Vector3(0.93 + 0.12 * float(i), 1.76 + 0.03 * float(i % 2), 0.24), Vector3.ZERO, Vector3(1.0, 1.0, 0.45), 0.5)
+	_p(self, MF.prism_mesh(Vector3(0.9, 0.3, 0.2)), accent, Vector3(1.05, 2.18, 0.3))
+	_sphere(self, Color(1.0, 0.86, 0.5), Vector3(1.05, 2.38, 0.3), 0.09, 2.2)
+	_static_cyl(Vector3(1.05, 0.9, 0.3), 0.16, 1.8)
+	# Farolillos gemelos
+	for sx in [-1.0, 1.0]:
+		_p(self, MF.cyl_mesh(0.035, 0.045, 0.9, 6), trim.darkened(0.15), Vector3(0.86 * float(sx), 1.55, 0.3))
+		_sphere(self, Color(1.0, 0.84, 0.5), Vector3(0.86 * float(sx), 2.05, 0.3), 0.12, 2.4, Vector3(1.0, 1.25, 1.0))
+	if not bool(data.get("owned", false)):
+		# Candado flotante sobre la placa: la casa aún no es tuya.
+		_sphere(self, Color(0.86, 0.88, 0.96), Vector3(1.05, 2.72, 0.3), 0.13, 0.4)
+		_p(self, MF.torus_mesh(0.08, 0.13, 12, 4), Color(0.7, 0.74, 0.86), Vector3(1.05, 2.86, 0.3), Vector3(deg_to_rad(90.0), 0.0, 0.0))
+	if not Quality.is_low(Quality.current()):
+		var l := EnvKit.add_omni(self, Vector3(0.0, 2.0, -0.6), Color(1.0, 0.8, 0.52), 0.9, 5.0, false)
+		l.name = "DoorGlow"
 
 
 # --------------------------------------------------------------- CARTEL ----

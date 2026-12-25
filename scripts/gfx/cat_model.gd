@@ -233,6 +233,38 @@ func set_weapon(w: Dictionary) -> void:
 		_weapon_root = _make_short(blade, glow)
 		_weapon_root.scale = Vector3.ONE * 0.82
 		_weapon_pivot.add_child(_weapon_root)
+	elif _weapon_style == "tanto":
+		_weapon_root = _make_tanto(blade, glow)
+		_weapon_root.scale = Vector3.ONE * 0.86
+		_weapon_pivot.add_child(_weapon_root)
+	elif _weapon_style == "shuriken":
+		_weapon_root = _make_shuriken(blade, glow)
+		_weapon_root.position = Vector3(0.0, 0.16, -0.02)
+		_weapon_pivot.add_child(_weapon_root)
+	elif _weapon_style == "staff":
+		_weapon_root = _make_staff(blade, glow)
+		_weapon_root.scale = Vector3.ONE * 0.8
+		_weapon_pivot.add_child(_weapon_root)
+	elif _weapon_style == "wand":
+		_weapon_root = _make_wand(blade, glow)
+		_weapon_root.scale = Vector3.ONE * 0.88
+		_weapon_pivot.add_child(_weapon_root)
+	elif _weapon_style == "orb":
+		_weapon_root = _make_orb(blade, glow)
+		_weapon_root.position = Vector3(0.0, 0.18, -0.02)
+		_weapon_pivot.add_child(_weapon_root)
+	elif _weapon_style == "axe":
+		_weapon_root = _make_axe(blade, glow)
+		_weapon_root.scale = Vector3.ONE * 0.84
+		_weapon_pivot.add_child(_weapon_root)
+	elif _weapon_style == "greatsword":
+		_weapon_root = _make_greatsword(blade, glow)
+		_weapon_root.scale = Vector3.ONE * 0.8
+		_weapon_pivot.add_child(_weapon_root)
+	elif _weapon_style == "spear":
+		_weapon_root = _make_spear(blade, glow)
+		_weapon_root.scale = Vector3.ONE * 0.8
+		_weapon_pivot.add_child(_weapon_root)
 	else:
 		var elite := glow > 0.4
 		_weapon_root = _make_katana(blade, glow, elite)
@@ -277,6 +309,131 @@ func _make_claws(blade: Color, glow: float) -> Node3D:
 	for i in 3:
 		var x := (float(i) - 1.0) * 0.07
 		MF.part(root, MF.cyl_mesh(0.0, 0.045, 0.46, 5), blade, Vector3(x, 0.28, -0.1), Vector3(deg_to_rad(-42.0), 0, (float(i) - 1.0) * -0.12), Vector3.ONE, e, false, 0.25)
+	return root
+
+
+## Daga ninja (tanto): hoja corta y oscura con filo brillante y empuñadura envuelta.
+func _make_tanto(blade: Color, glow: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Tanto"
+	var wrap := Color(0.12, 0.1, 0.18)
+	MF.part(root, MF.cyl_mesh(0.036, 0.042, 0.26, 8), wrap, Vector3(0, 0, 0), Vector3.ZERO, Vector3.ONE, 0.0, false, 0.7)
+	MF.part(root, MF.cyl_mesh(0.046, 0.05, 0.03, 8), Color(0.86, 0.3, 0.5), Vector3(0, -0.12, 0), Vector3.ZERO, Vector3.ONE, 0.2)
+	MF.part(root, MF.cyl_mesh(0.1, 0.1, 0.03, 10), Color(0.2, 0.18, 0.28), Vector3(0, 0.145, 0), Vector3.ZERO, Vector3.ONE, 0.0)
+	var e := 0.25 + glow * 2.8
+	MF.part(root, MF.box_mesh(Vector3(0.062, 0.62, 0.024)), blade, Vector3(0.012, 0.47, 0), Vector3(0, 0, -0.05), Vector3.ONE, e, false, 0.25)
+	MF.part(root, MF.cyl_mesh(0.0, 0.05, 0.2, 4), blade, Vector3(0.02, 0.88, 0), Vector3(0, deg_to_rad(45.0), 0), Vector3(0.7, 1.1, 0.3), e, false, 0.25)
+	MF.part(root, MF.box_mesh(Vector3(0.016, 0.56, 0.03)), blade.lightened(0.4), Vector3(0.04, 0.46, 0), Vector3(0, 0, -0.05), Vector3.ONE, e + 0.8, true)
+	return root
+
+
+## Shuriken de cuatro puntas que brilla en la boca.
+func _make_shuriken(blade: Color, glow: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Shuriken"
+	var e := 0.5 + glow * 2.6
+	MF.part(root, MF.sphere_mesh(0.105, 10, 5), Color(0.2, 0.2, 0.3), Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 1.0, 0.45), 0.0)
+	MF.part(root, MF.torus_mesh(0.12, 0.17, 16, 4), blade.lightened(0.3), Vector3.ZERO, Vector3(deg_to_rad(90.0), 0, 0), Vector3.ONE, 1.6 + glow * 1.5, true)
+	for i in 4:
+		var ang := float(i) * PI * 0.5 + 0.0
+		var px := sin(ang) * 0.27
+		var py := cos(ang) * 0.27
+		MF.part(root, MF.prism_mesh(Vector3(0.17, 0.4, 0.035)), blade, Vector3(px, py, 0.0), Vector3(0, 0, -ang), Vector3.ONE, e, false, 0.25)
+		MF.part(root, MF.box_mesh(Vector3(0.03, 0.3, 0.04)), blade.lightened(0.45), Vector3(px * 0.9, py * 0.9, 0.0), Vector3(0, 0, -ang), Vector3.ONE, e + 0.9, true)
+	return root
+
+
+## Bastón arcano con orbe de cristal en la punta.
+func _make_staff(blade: Color, glow: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Staff"
+	var wood := Color(0.42, 0.28, 0.2)
+	var gold := Color(1.0, 0.8, 0.42)
+	MF.part(root, MF.cyl_mesh(0.036, 0.048, 1.55, 8), wood, Vector3(0, 0.55, 0), Vector3.ZERO, Vector3.ONE, 0.0, false, 0.7)
+	MF.part(root, MF.sphere_mesh(0.055, 8, 4), gold, Vector3(0, -0.24, 0), Vector3.ZERO, Vector3.ONE, 0.35)
+	MF.part(root, MF.cyl_mesh(0.06, 0.075, 0.12, 8), gold, Vector3(0, 1.32, 0), Vector3.ZERO, Vector3.ONE, 0.35)
+	for sx in [-1.0, 1.0]:
+		MF.part(root, MF.cyl_mesh(0.0, 0.05, 0.42, 5), gold, Vector3(0.13 * float(sx), 1.58, 0), Vector3(0, 0, -0.55 * float(sx)), Vector3.ONE, 0.35)
+	var e := 1.2 + glow * 2.6
+	var orb := MF.part(root, MF.sphere_mesh(0.18, 12, 6), blade, Vector3(0, 1.72, 0), Vector3.ZERO, Vector3(1.0, 1.12, 1.0), e, false, 0.2)
+	orb.name = "StaffOrb"
+	MF.part(root, MF.torus_mesh(0.2, 0.27, 18, 4), blade.lightened(0.35), Vector3(0, 1.72, 0), Vector3(deg_to_rad(72.0), 0, deg_to_rad(20.0)), Vector3.ONE, 1.4 + glow * 1.4, true)
+	return root
+
+
+## Varita estelar: ligera, con una estrella brillante en la punta.
+func _make_wand(blade: Color, glow: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Wand"
+	MF.part(root, MF.cyl_mesh(0.03, 0.04, 0.95, 8), Color(0.3, 0.24, 0.46), Vector3(0, 0.32, 0), Vector3.ZERO, Vector3.ONE, 0.0, false, 0.5)
+	MF.part(root, MF.cyl_mesh(0.05, 0.055, 0.09, 8), Color(1.0, 0.82, 0.44), Vector3(0, -0.14, 0), Vector3.ZERO, Vector3.ONE, 0.4)
+	var e := 1.0 + glow * 2.6
+	MF.part(root, MF.sphere_mesh(0.11, 10, 5), Color(1.0, 0.94, 0.72), Vector3(0, 0.88, 0), Vector3.ZERO, Vector3.ONE, e + 0.6, false, 0.2)
+	for i in 5:
+		var ang := float(i) * TAU / 5.0
+		MF.part(root, MF.prism_mesh(Vector3(0.13, 0.26, 0.05)), blade, Vector3(sin(ang) * 0.18, 0.88 + cos(ang) * 0.18, 0), Vector3(0, 0, -ang), Vector3.ONE, e, false, 0.25)
+	return root
+
+
+## Orbe lunar flotante con anillos giratorios.
+func _make_orb(blade: Color, glow: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Orb"
+	var e := 1.4 + glow * 2.4
+	MF.part(root, MF.sphere_mesh(0.2, 12, 6), blade, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, e, false, 0.2)
+	MF.part(root, MF.sphere_mesh(0.1, 8, 4), Color(1.0, 0.98, 0.9), Vector3(-0.05, 0.06, 0.0), Vector3.ZERO, Vector3.ONE, e + 1.0, true)
+	MF.part(root, MF.torus_mesh(0.28, 0.34, 20, 4), blade.lightened(0.25), Vector3.ZERO, Vector3(deg_to_rad(74.0), 0, 0.0), Vector3.ONE, 1.6 + glow * 1.5, true)
+	MF.part(root, MF.torus_mesh(0.28, 0.34, 20, 4), Color(0.82, 0.62, 1.0), Vector3.ZERO, Vector3(deg_to_rad(74.0), 0, deg_to_rad(70.0)), Vector3.ONE, 1.6 + glow * 1.5, true)
+	return root
+
+
+## Hacha de bárbaro de doble filo.
+func _make_axe(blade: Color, glow: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Axe"
+	var wood := Color(0.34, 0.24, 0.2)
+	var iron := Color(0.26, 0.24, 0.32)
+	var e := 0.35 + glow * 2.4
+	MF.part(root, MF.cyl_mesh(0.042, 0.052, 1.25, 8), wood, Vector3(0, 0.3, 0), Vector3.ZERO, Vector3.ONE, 0.0, false, 0.7)
+	MF.part(root, MF.sphere_mesh(0.06, 8, 4), iron, Vector3(0, -0.33, 0), Vector3.ZERO, Vector3.ONE, 0.0)
+	MF.part(root, MF.box_mesh(Vector3(0.16, 0.3, 0.12)), iron, Vector3(0, 0.86, 0), Vector3.ZERO, Vector3.ONE, 0.0)
+	for sx in [-1.0, 1.0]:
+		var fx := float(sx)
+		MF.part(root, MF.box_mesh(Vector3(0.34, 0.46, 0.06)), blade, Vector3(0.24 * fx, 0.86, 0), Vector3.ZERO, Vector3.ONE, e, false, 0.3)
+		MF.part(root, MF.prism_mesh(Vector3(0.3, 0.3, 0.06)), blade.lightened(0.3), Vector3(0.48 * fx, 0.86, 0), Vector3(0, 0, -PI * 0.5 * fx), Vector3.ONE, e + 0.5, false, 0.3)
+		MF.part(root, MF.box_mesh(Vector3(0.05, 0.34, 0.07)), Color(0.96, 0.96, 1.0), Vector3(0.42 * fx, 0.86, 0), Vector3.ZERO, Vector3.ONE, e + 0.9, true)
+	return root
+
+
+## Mandoble: hoja ancha y larga con gran guarda.
+func _make_greatsword(blade: Color, glow: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Greatsword"
+	var dark := Color(0.16, 0.14, 0.24)
+	var gold := Color(1.0, 0.8, 0.42)
+	var e := 0.3 + glow * 2.4
+	MF.part(root, MF.cyl_mesh(0.048, 0.055, 0.5, 8), dark, Vector3(0, 0.05, 0), Vector3.ZERO, Vector3.ONE, 0.0, false, 0.6)
+	MF.part(root, MF.sphere_mesh(0.07, 8, 4), gold, Vector3(0, -0.22, 0), Vector3.ZERO, Vector3.ONE, 0.35)
+	MF.part(root, MF.box_mesh(Vector3(0.5, 0.09, 0.11)), gold, Vector3(0, 0.32, 0), Vector3.ZERO, Vector3.ONE, 0.35)
+	MF.part(root, MF.box_mesh(Vector3(0.22, 1.42, 0.04)), blade, Vector3(0, 1.08, 0), Vector3.ZERO, Vector3.ONE, e, false, 0.28)
+	MF.part(root, MF.prism_mesh(Vector3(0.22, 0.34, 0.04)), blade, Vector3(0, 1.95, 0), Vector3.ZERO, Vector3.ONE, e, false, 0.28)
+	MF.part(root, MF.box_mesh(Vector3(0.05, 1.36, 0.05)), blade.lightened(0.45), Vector3(0, 1.08, 0), Vector3.ZERO, Vector3.ONE, e + 0.8, true)
+	return root
+
+
+## Lanza real: asta larga con punta dorada.
+func _make_spear(blade: Color, glow: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Spear"
+	var wood := Color(0.48, 0.32, 0.22)
+	var gold := Color(1.0, 0.8, 0.42)
+	var e := 0.35 + glow * 2.4
+	MF.part(root, MF.cyl_mesh(0.036, 0.044, 2.2, 8), wood, Vector3(0, 0.7, 0), Vector3.ZERO, Vector3.ONE, 0.0, false, 0.65)
+	MF.part(root, MF.sphere_mesh(0.055, 8, 4), gold, Vector3(0, -0.42, 0), Vector3.ZERO, Vector3.ONE, 0.35)
+	MF.part(root, MF.cyl_mesh(0.075, 0.05, 0.16, 8), gold, Vector3(0, 1.82, 0), Vector3.ZERO, Vector3.ONE, 0.4)
+	MF.part(root, MF.prism_mesh(Vector3(0.2, 0.62, 0.055)), blade, Vector3(0, 2.2, 0), Vector3.ZERO, Vector3.ONE, e, false, 0.25)
+	MF.part(root, MF.prism_mesh(Vector3(0.08, 0.44, 0.065)), blade.lightened(0.5), Vector3(0, 2.18, 0), Vector3.ZERO, Vector3.ONE, e + 1.0, true)
+	MF.part(root, MF.box_mesh(Vector3(0.34, 0.07, 0.07)), Color(0.86, 0.3, 0.36), Vector3(0, 1.72, 0), Vector3.ZERO, Vector3.ONE, 0.2)
 	return root
 
 

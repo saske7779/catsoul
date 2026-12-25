@@ -1,13 +1,14 @@
 extends Control
 ## Tienda: gatos, armas y mejoras. Vista previa 3D rotatable y compra/equipado al instante.
 
-const TABS := ["skins", "weapons", "upgrades"]
+const TABS := ["skins", "weapons", "pets", "upgrades"]
 
 var _from: String = "menu"
 var _leaving: bool = false
 var _tab: String = "skins"
 var _selected_skin: String = ""
 var _selected_weapon: String = ""
+var _selected_pet: String = ""
 
 var _preview: PreviewStage = null
 var _money_pill: PanelContainer = null
@@ -32,6 +33,7 @@ func _ready() -> void:
 	_from = str(Router.payload.get("from", "menu"))
 	_selected_skin = GameData.equipped_skin
 	_selected_weapon = GameData.equipped_weapon
+	_selected_pet = GameData.equipped_pet
 	_tab = str(Router.payload.get("tab", "skins"))
 	if not TABS.has(_tab):
 		_tab = "skins"
@@ -198,8 +200,8 @@ func _refresh_header() -> void:
 
 
 func _refresh_tabs() -> void:
-	var names := {"skins": "tab_skins", "weapons": "tab_weapons", "upgrades": "tab_upgrades"}
-	var icons := {"skins": "cat", "weapons": "attack", "upgrades": "star"}
+	var names := {"skins": "tab_skins", "weapons": "tab_weapons", "pets": "tab_pets", "upgrades": "tab_upgrades"}
+	var icons := {"skins": "cat", "weapons": "attack", "pets": "paw", "upgrades": "star"}
 	for t in TABS:
 		var tb: Button = _tab_btns.get(t)
 		if tb == null or not is_instance_valid(tb):
@@ -239,6 +241,12 @@ func _refresh_preview() -> void:
 		if not GameData.owned_weapons.has(_selected_weapon):
 			_selected_weapon = GameData.equipped_weapon
 			weapon = Catalog.weapon(_selected_weapon)
+	elif _tab == "pets":
+		skin = Catalog.skin(GameData.equipped_skin)
+		weapon = Catalog.weapon(GameData.equipped_weapon)
+		var pet := _selected_pet_data()
+		if not pet.is_empty():
+			skin = _pet_preview_skin(pet)
 	elif _tab == "upgrades":
 		skin = Catalog.skin(GameData.equipped_skin)
 		weapon = Catalog.weapon(GameData.equipped_weapon)
@@ -254,6 +262,24 @@ func _refresh_preview() -> void:
 		_desc_label.text = Loc.t(str(weapon["desc"]))
 		_stats_label.text = _weapon_stats_line(weapon)
 		_stats_label.add_theme_color_override("font_color", UiKit.ACCENT)
+	elif _tab == "pets":
+		var pet2 := _selected_pet_data()
+		if pet2.is_empty():
+			_name_label.text = Loc.t("pet_none")
+			_desc_label.text = Loc.t("pet_none_desc")
+			_stats_label.text = Loc.t("equipped") if GameData.equipped_pet == "" else ""
+			_stats_label.add_theme_color_override("font_color", UiKit.GREEN)
+		else:
+			var pid := str(pet2["id"])
+			_name_label.text = Loc.t(str(pet2["name"]))
+			_desc_label.text = Loc.t(str(pet2["desc"]))
+			var bonus_line := _pet_bonus_line(pet2)
+			if GameData.owned_pets.has(pid):
+				_stats_label.text = "%s  ·  %s" % [bonus_line, Loc.t("equipped") if GameData.equipped_pet == pid else Loc.t("owned")]
+				_stats_label.add_theme_color_override("font_color", UiKit.GREEN)
+			else:
+				_stats_label.text = "%s  ·  %s: %s" % [bonus_line, Loc.t("stat_price"), _price_text(int(pet2["price"]))]
+				_stats_label.add_theme_color_override("font_color", UiKit.GOLD)
 	else:
 		_name_label.text = Loc.t(str(skin["name"]))
 		_desc_label.text = Loc.t(str(skin["desc"]))
@@ -273,6 +299,7 @@ func _refresh_preview() -> void:
 
 func _weapon_stats_line(w: Dictionary) -> String:
 	var cd := maxf(0.05, float(w.get("cooldown", 0.45)))
+	var role := Catalog.weapon_role(str(w.get("id", "")))
 	var line := "%s %d   ·   %s %.2f/s   ·   %s %.1f" % [
 		Loc.t("stat_damage"), int(w.get("damage", 10)),
 		Loc.t("stat_speed"), 1.0 / cd,
@@ -281,7 +308,37 @@ func _weapon_stats_line(w: Dictionary) -> String:
 	var ls := float(w.get("lifesteal", 0.0))
 	if ls > 0.0:
 		line += "   ·   +%d%% HP" % int(round(ls * 100.0))
+	var special_key := str(w.get("special", "cone"))
+	line += "\n%s: %s   ·   %s: %s" % [
+		Loc.t("stat_role"), Loc.t(str(role.get("name", "role_swordsman"))),
+		Loc.t("stat_special"), Loc.t("special_%s" % special_key),
+	]
+	var splash := float(w.get("splash", 0.0))
+	if special_key == "projectile" and splash > 0.0:
+		line += "   ·   %s %.1f" % [Loc.t("stat_splash"), splash]
 	return line
+
+
+func _pet_preview_skin(pet: Dictionary) -> Dictionary:
+	var col: Color = pet.get("color", Color(0.95, 0.9, 0.85))
+	var acc: Color = pet.get("accent", Color(1.0, 0.8, 0.6))
+	return {
+		"fur": col, "belly": acc, "accent": acc.darkened(0.22),
+		"eye": Color(1.0, 0.9, 0.45), "glow": 0.3,
+	}
+
+
+func _pet_bonus_line(pet: Dictionary) -> String:
+	var bonus := str(pet.get("bonus", "xp"))
+	var amt := float(pet.get("amount", 0.0))
+	var val := int(round(amt)) if bonus == "hp" else int(round(amt * 100.0))
+	return Loc.t("pet_bonus_%s" % bonus) % val
+
+
+func _selected_pet_data() -> Dictionary:
+	if _selected_pet == "":
+		return {}
+	return Catalog.pet(_selected_pet)
 
 
 func _price_text(price: int) -> String:
@@ -305,6 +362,8 @@ func _rebuild_list() -> void:
 	match _tab:
 		"weapons":
 			_build_weapons_list()
+		"pets":
+			_build_pets_list()
 		"upgrades":
 			_build_upgrades_list()
 		_:
@@ -381,6 +440,13 @@ func _on_card_input(event: InputEvent, key: String) -> void:
 		AudioManager.play_click()
 		_refresh_preview()
 		_rebuild_list()
+	elif parts[0] == "pet":
+		if _selected_pet == parts[1]:
+			return
+		_selected_pet = parts[1]
+		AudioManager.play_click()
+		_refresh_preview()
+		_rebuild_list()
 
 
 func _swatch(color: Color, icon_name: String = "", icon_col: Color = Color.WHITE) -> Panel:
@@ -450,6 +516,46 @@ func _build_weapons_list() -> void:
 		var sw := _swatch(w.get("blade", Color(0.8, 0.85, 0.95)).darkened(0.45), "attack", w.get("blade", Color.WHITE))
 		var card := _card(sw, Loc.t(str(w["name"])), Loc.t(str(w["desc"])), extra, btn_text, btn_kind, _on_weapon_action.bind(id), _selected_weapon == id, "weapon:%s" % id, disabled)
 		_list.add_child(card)
+
+
+func _build_pets_list() -> void:
+	# ---- Sin mascota (desequipar) ----
+	if GameData.equipped_pet != "":
+		var none_sw := _swatch(Color(0.3, 0.27, 0.42), "paw", Color(0.7, 0.66, 0.82))
+		var none_card := _card(
+			none_sw, Loc.t("pet_none"), Loc.t("pet_none_desc"), "",
+			Loc.t("unequip"), "ghost" if _selected_pet != "" else "secondary",
+			_on_pet_action.bind(""), _selected_pet == "", "pet:", false
+		)
+		_list.add_child(none_card)
+	for i in Catalog.PETS.size():
+		var p: Dictionary = Catalog.PETS[i]
+		var id := str(p["id"])
+		var owned := GameData.owned_pets.has(id)
+		var equipped := GameData.equipped_pet == id
+		var price := int(p["price"])
+		var extra := _pet_bonus_line(p)
+		if owned:
+			extra = "%s  ·  %s" % [extra, Loc.t("equipped") if equipped else Loc.t("owned")]
+		else:
+			extra = "%s  ·  %s: %s" % [extra, Loc.t("stat_price"), _price_text(price)]
+		var btn_text := Loc.t("equip")
+		var btn_kind := "teal"
+		var disabled := false
+		if equipped:
+			btn_text = Loc.t("equipped")
+			btn_kind = "ghost"
+			disabled = true
+		elif not owned:
+			btn_text = Loc.t("buy")
+			btn_kind = "primary" if GameData.can_afford(price) else "ghost"
+		var sw := _swatch(p.get("color", Color(0.95, 0.9, 0.85)), "paw", p.get("accent", Color.WHITE))
+		var card := _card(
+			sw, Loc.t(str(p["name"])), Loc.t(str(p["desc"])), extra,
+			btn_text, btn_kind, _on_pet_action.bind(id), _selected_pet == id, "pet:%s" % id, disabled
+		)
+		_list.add_child(card)
+	_list.add_child(UiKit.spacer(4))
 
 
 func _build_upgrades_list() -> void:
@@ -522,6 +628,8 @@ func _on_tab_pressed(tab: String) -> void:
 		_selected_skin = GameData.equipped_skin
 	elif _tab == "weapons":
 		_selected_weapon = GameData.equipped_weapon
+	elif _tab == "pets":
+		_selected_pet = GameData.equipped_pet
 	_refresh_tabs()
 	_refresh_preview()
 	_rebuild_list()
@@ -564,6 +672,35 @@ func _on_weapon_action(id: String) -> void:
 	match res:
 		"ok":
 			GameData.equip_weapon(id)
+			AudioManager.play_sfx("buy", 0.02, -2.0)
+			_toast(Loc.t("purchased"), UiKit.GREEN)
+		"no_money":
+			AudioManager.play_sfx("click", 0.02, -9.0)
+			_toast(Loc.t("not_enough"), UiKit.DANGER)
+		_:
+			pass
+	_refresh_all()
+
+
+func _on_pet_action(id: String) -> void:
+	if _leaving:
+		return
+	_selected_pet = id
+	if id == "":
+		if GameData.equipped_pet != "":
+			GameData.equip_pet("")
+			AudioManager.play_click()
+		_refresh_all()
+		return
+	if GameData.owned_pets.has(id):
+		if GameData.equipped_pet != id:
+			GameData.equip_pet(id)
+			AudioManager.play_click()
+		return
+	var res := GameData.buy_pet(id)
+	match res:
+		"ok":
+			GameData.equip_pet(id)
 			AudioManager.play_sfx("buy", 0.02, -2.0)
 			_toast(Loc.t("purchased"), UiKit.GREEN)
 		"no_money":

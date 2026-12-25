@@ -444,9 +444,12 @@ func show_dialog(title_text: String, body_text: String, buttons: Array = [], ico
 	_dialog_close.text = Loc.t("close")
 	for c in _dialog_buttons.get_children():
 		c.queue_free()
+	var btn_w := 200.0
+	if buttons.size() > 3:
+		btn_w = maxf(120.0, floorf(740.0 / float(buttons.size())) - 12.0)
 	for b in buttons:
 		var bd: Dictionary = b
-		var btn := UiKit.button(str(bd.get("text", "OK")), str(bd.get("kind", "primary")), 22, Vector2(200, 54))
+		var btn := UiKit.button(str(bd.get("text", "OK")), str(bd.get("kind", "primary")), 22, Vector2(btn_w, 54))
 		var action_id := str(bd.get("id", "ok"))
 		btn.pressed.connect(func() -> void: dialog_action.emit(action_id, bd.get("payload")))
 		_dialog_buttons.add_child(btn)

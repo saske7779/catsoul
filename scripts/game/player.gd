@@ -70,6 +70,15 @@ var _foam: MeshInstance3D = null
 var _swim_phase: float = 0.0
 var _splash_step: float = 0.0
 var _anim_t: float = 0.0
+# ---- Ataques especiales de las armas (proyectiles y embestida) ----
+var _projectiles: Array = []
+var _dash_timer: float = 0.0
+var _dash_speed: float = 24.0
+var _dash_dir: Vector3 = Vector3.ZERO
+var _dash_damage: int = 0
+var _dash_color: Color = Color(0.8, 0.7, 1.0)
+var _dash_hit: Array = []
+var _dash_fx_cd: float = 0.0
 
 
 func _ready() -> void:
@@ -119,7 +128,7 @@ func _build_body() -> void:
 	camera.name = "Camera"
 	camera.fov = 62.0
 	camera.near = 0.1
-	camera.far = 170.0
+	camera.far = 260.0
 	camera.position = Vector3(0, 0.42, cam_distance)
 	camera.current = true
 	cam_pivot.add_child(camera)
@@ -186,6 +195,7 @@ func _process(delta: float) -> void:
 	_anim_t += delta
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta * 2.6)
+	_update_projectiles(delta)
 	_update_camera(delta)
 
 
@@ -361,7 +371,22 @@ func _physics_process(delta: float) -> void:
 		speed_mult = 0.74
 	var max_speed := WALK_SPEED * speed_mult * GameData.speed_multiplier()
 
-	if _dodge_timer > 0.0:
+	if _dash_timer > 0.0:
+		# Embestida con hoja: avanza rápido y corta a todo enemigo del recorrido.
+		_dash_timer -= delta
+		velocity.x = _dash_dir.x * _dash_speed
+		velocity.z = _dash_dir.z * _dash_speed
+		_dash_fx_cd -= delta
+		if _dash_fx_cd <= 0.0:
+			_dash_fx_cd = 0.03
+			var droot := _fx()
+			if droot != null:
+				FX.burst(droot, global_position + Vector3(0, 0.55, 0), _dash_color, 4, 1.6, 0.16, 0.28, 0.0)
+		_dash_check_hits()
+		if _dash_timer <= 0.0:
+			velocity.x *= 0.35
+			velocity.z *= 0.35
+	elif _dodge_timer > 0.0:
 		_dodge_timer -= delta
 		var d_mult := (0.62 if swimming else 1.0) * (1.0 - 0.22 * water_depth)
 		velocity.x = _dodge_dir.x * DODGE_SPEED * d_mult
@@ -476,21 +501,39 @@ func attack_cooldown_left() -> float:
 
 
 func try_attack() -> bool:
-	if not alive or not input_enabled or _attack_cd > 0.0:
+	if not alive or not input_enabled or _attack_cd > 0.0 or _dash_timer > 0.0:
 		return false
 	var w := GameData.weapon_stats()
 	_attack_cd = float(w["cooldown"])
-	var reach := float(w["range"]) + 0.2
-	var arc := float(w["arc"])
 	var dmg := current_damage()
-	var lifesteal := float(w.get("lifesteal", 0.0))
+	var blade_col: Color = w.get("blade", Color(0.86, 0.9, 0.96))
 	var root := _fx()
 	model.play_attack()
+	match str(w.get("special", "cone")):
+		"projectile":
+			_attack_projectile(w, dmg, root, blade_col)
+		"dash":
+			_attack_dash(w, dmg, root, blade_col)
+		"nova":
+			_attack_nova(w, dmg, root, blade_col)
+		_:
+			_attack_cone(w, dmg, root, blade_col)
+	return true
+
+
+func _gain_energy_on_hit() -> void:
+	energy = minf(max_energy, energy + 4.0)
+	_energy_delay = minf(_energy_delay, 0.35)
+
+
+## Tajo cuerpo a cuerpo en cono (espadachín, ninja, bárbaro, caballero y garras).
+func _attack_cone(w: Dictionary, dmg: int, root: Node, blade_col: Color) -> void:
+	var reach := float(w["range"]) + 0.2
+	var arc := float(w["arc"])
+	var lifesteal := float(w.get("lifesteal", 0.0))
 	AudioManager.play_sfx("attack", 0.09, -2.0)
 	if root != null:
-		var blade_col: Color = w["blade"]
 		FX.slash(root, global_position + forward_flat() * 0.7 + Vector3(0, 0.25, 0), rotation.y + PI, blade_col, reach)
-
 	var hits := 0
 	var origin := global_position
 	for node in get_tree().get_nodes_in_group("enemies"):
@@ -512,9 +555,180 @@ func try_attack() -> bool:
 				_heal_silent(int(ceil(float(dmg) * lifesteal)))
 	if hits > 0:
 		add_shake(0.22)
-		energy = minf(max_energy, energy + 4.0)
-		_energy_delay = minf(_energy_delay, 0.35)
-	return true
+		_gain_energy_on_hit()
+
+
+## Proyectil (shuriken, bastón, varita): viaja en línea recta y estalla en área.
+func _attack_projectile(w: Dictionary, dmg: int, root: Node, blade_col: Color) -> void:
+	var fwd := forward_flat()
+	var host: Node = root if root != null else get_parent()
+	if host == null:
+		return
+	var node := Node3D.new()
+	node.name = "Projectile"
+	node.position = global_position + fwd * 0.75 + Vector3(0, 0.72, 0)
+	host.add_child(node)
+	var is_shuriken := str(w.get("style", "")) == "shuriken"
+	var glow := float(w.get("glow", 0.5))
+	MF.part(node, MF.sphere_mesh(0.2, 10, 5), blade_col, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, 2.0 + glow * 2.0, true)
+	if is_shuriken:
+		for i in 4:
+			var ang := float(i) * PI * 0.5
+			MF.part(node, MF.prism_mesh(Vector3(0.12, 0.42, 0.035)), blade_col, Vector3(sin(ang) * 0.22, cos(ang) * 0.22, 0), Vector3(0, 0, -ang), Vector3.ONE, 1.6 + glow * 2.0, false, 0.3)
+	else:
+		MF.part(node, MF.torus_mesh(0.26, 0.34, 16, 4), blade_col, Vector3.ZERO, Vector3(deg_to_rad(90.0), 0, 0), Vector3.ONE, 1.8 + glow * 2.0, true)
+	var max_dist := float(w.get("range", 12.0))
+	_projectiles.append({
+		"node": node, "dir": fwd, "speed": float(w.get("speed", 22.0)), "remaining": max_dist,
+		"max_dist": max_dist, "damage": dmg, "splash": float(w.get("splash", 1.2)),
+		"color": blade_col, "lifesteal": float(w.get("lifesteal", 0.0)), "radius": 0.42,
+	})
+	AudioManager.play_sfx("attack", 0.16, -3.0)
+	if root != null:
+		FX.burst(root, node.position, blade_col, 7, 2.4, 0.18, 0.28, 0.0)
+
+
+func _node_free(node: Node) -> void:
+	if node != null and is_instance_valid(node):
+		if node.get_parent() != null:
+			node.get_parent().remove_child(node)
+		node.queue_free()
+
+
+func _update_projectiles(delta: float) -> void:
+	if _projectiles.is_empty():
+		return
+	var i := _projectiles.size() - 1
+	while i >= 0:
+		var pr: Dictionary = _projectiles[i]
+		var node: Node3D = pr.get("node")
+		if node == null or not is_instance_valid(node):
+			_projectiles.remove_at(i)
+			i -= 1
+			continue
+		var speed := float(pr["speed"])
+		var step := speed * delta
+		var dirv: Vector3 = pr["dir"]
+		pr["remaining"] = float(pr["remaining"]) - step
+		node.position += dirv * step
+		node.rotation.y += delta * 14.0
+		var pr_radius := float(pr.get("radius", 0.42))
+		var hit := false
+		for en in get_tree().get_nodes_in_group("enemies"):
+			var e := en as Enemy
+			if e == null or not e.alive:
+				continue
+			var dv := e.global_position - node.position
+			dv.y = 0.0
+			if dv.length() <= pr_radius + e.body_radius:
+				_projectile_explode(pr, Vector3(e.global_position.x, node.position.y, e.global_position.z))
+				hit = true
+				break
+		if hit:
+			_node_free(node)
+			_projectiles.remove_at(i)
+		elif float(pr["remaining"]) <= 0.0:
+			_projectile_explode(pr, node.position)
+			_node_free(node)
+			_projectiles.remove_at(i)
+		i -= 1
+
+
+func _projectile_explode(pr: Dictionary, pos: Vector3) -> void:
+	var root := _fx()
+	var dmg := int(pr["damage"])
+	var splash := float(pr["splash"])
+	var col: Color = pr["color"]
+	var lifesteal := float(pr.get("lifesteal", 0.0))
+	if root != null:
+		FX.ring_pulse(root, Vector3(pos.x, 0.08, pos.z), col, splash * 1.15, 0.42)
+		FX.burst(root, pos, col, 16, 4.8, 0.2, 0.5, -3.0)
+		FX.burst(root, pos, Color(1, 1, 1), 6, 2.8, 0.16, 0.34, -2.0)
+	AudioManager.play_sfx("attack", 0.22, -1.0)
+	var any := false
+	for en in get_tree().get_nodes_in_group("enemies"):
+		var e := en as Enemy
+		if e == null or not e.alive:
+			continue
+		var dv := e.global_position - pos
+		dv.y = 0.0
+		if dv.length() <= splash + e.body_radius * 0.5:
+			e.take_damage(dmg, pos, 1.1)
+			any = true
+			if lifesteal > 0.0:
+				_heal_silent(int(ceil(float(dmg) * lifesteal)))
+	if any:
+		add_shake(0.2)
+		_gain_energy_on_hit()
+
+
+## Embestida (hoja sombra): corta a todos los enemigos del recorrido.
+func _attack_dash(w: Dictionary, dmg: int, root: Node, blade_col: Color) -> void:
+	var dist := float(w.get("dash_dist", 4.0))
+	_dash_dir = forward_flat()
+	_dash_speed = dist / 0.17
+	_dash_timer = 0.17
+	_dash_damage = dmg
+	_dash_color = blade_col
+	_dash_hit = []
+	_dash_fx_cd = 0.0
+	_invuln = maxf(_invuln, 0.24)
+	model.blink(0.24)
+	AudioManager.play_sfx("attack", 0.18, -1.5)
+	AudioManager.play_sfx("dodge", 0.12, -6.0)
+	if root != null:
+		FX.slash(root, global_position + _dash_dir * 0.8 + Vector3(0, 0.3, 0), rotation.y + PI, blade_col, float(w.get("range", 2.2)) + 0.5)
+		FX.ring_pulse(root, global_position, blade_col, 1.9, 0.3)
+		FX.burst(root, global_position + Vector3(0, 0.45, 0), blade_col, 10, 3.4, 0.18, 0.36, 0.0)
+
+
+func _dash_check_hits() -> void:
+	var lifesteal := float(GameData.weapon_stats().get("lifesteal", 0.0))
+	var hit_any := false
+	for en in get_tree().get_nodes_in_group("enemies"):
+		var e := en as Enemy
+		if e == null or not e.alive or _dash_hit.has(e):
+			continue
+		var dv := e.global_position - global_position
+		dv.y = 0.0
+		if dv.length() <= 1.55 + e.body_radius:
+			_dash_hit.append(e)
+			e.take_damage(_dash_damage, global_position, 1.0)
+			hit_any = true
+			if lifesteal > 0.0:
+				_heal_silent(int(ceil(float(_dash_damage) * lifesteal)))
+	if hit_any:
+		add_shake(0.22)
+		_gain_energy_on_hit()
+
+
+## Nova (orbe lunar): estallido mágico en círculo delante del gato.
+func _attack_nova(w: Dictionary, dmg: int, root: Node, blade_col: Color) -> void:
+	var center := global_position + forward_flat() * float(w.get("nova_offset", 3.8))
+	var radius := float(w.get("nova_radius", 4.0))
+	var lifesteal := float(w.get("lifesteal", 0.0))
+	AudioManager.play_sfx("attack", 0.05, -1.0)
+	AudioManager.play_sfx("levelup", 0.1, -8.0)
+	if root != null:
+		FX.ring_pulse(root, Vector3(center.x, 0.08, center.z), blade_col, radius * 1.05, 0.55)
+		FX.ring_pulse(root, Vector3(center.x, 0.1, center.z), Color(1, 1, 1), radius * 0.55, 0.4)
+		FX.burst(root, center + Vector3(0, 0.6, 0), blade_col, 22, 5.0, 0.22, 0.6, -1.5)
+		FX.burst(root, center + Vector3(0, 0.4, 0), Color(1, 1, 1), 8, 3.0, 0.16, 0.4, 0.0)
+	var hits := 0
+	for en in get_tree().get_nodes_in_group("enemies"):
+		var e := en as Enemy
+		if e == null or not e.alive:
+			continue
+		var dv := e.global_position - center
+		dv.y = 0.0
+		if dv.length() <= radius + e.body_radius * 0.5:
+			e.take_damage(dmg, global_position, 1.25)
+			hits += 1
+			if lifesteal > 0.0:
+				_heal_silent(int(ceil(float(dmg) * lifesteal)))
+	if hits > 0:
+		add_shake(0.3)
+		_gain_energy_on_hit()
 
 
 func try_jump() -> bool:
@@ -658,6 +872,8 @@ func place_at(pos: Vector3, yaw: float = 0.0, cam_y: float = 0.0) -> void:
 	_dodge_cd = 0.0
 	_jump_cd = 0.0
 	_coyote = 0.0
+	_dash_timer = 0.0
+	_dash_hit = []
 	collision_mask = 1
 	swimming = false
 	in_water = false

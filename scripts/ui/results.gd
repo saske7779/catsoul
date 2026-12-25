@@ -90,8 +90,11 @@ func _build_ui() -> void:
 	col.add_child(grid)
 
 	var wave_reached := int(_run.get("wave_reached", 0))
-	var wave_total := int(_run.get("wave_total", Catalog.WAVES.size()))
+	var wave_total := int(_run.get("wave_total", Catalog.total_waves()))
+	var floor_reached := int(_run.get("floor_reached", 1))
+	var floors_total := int(_run.get("floors_total", Catalog.FLOORS.size()))
 	grid.add_child(_stat_cell("trophy", UiKit.GOLD, Loc.t("res_wave"), "%d / %d" % [wave_reached, wave_total], UiKit.TEXT))
+	grid.add_child(_stat_cell("shield", Color(0.72, 0.56, 1.0), Loc.t("res_floor_reached"), "%d / %d" % [floor_reached, floors_total], UiKit.TEXT))
 	grid.add_child(_stat_cell("skull", Color(0.8, 0.62, 1.0), Loc.t("res_kills"), "%d" % int(_run.get("kills", 0)), UiKit.TEXT))
 	grid.add_child(_stat_cell("coin", UiKit.GOLD, Loc.t("res_money"), "+%d" % int(_run.get("money_earned", 0)), UiKit.GOLD))
 	var lost := int(_run.get("money_lost", 0))
@@ -100,8 +103,8 @@ func _build_ui() -> void:
 	grid.add_child(_stat_cell("star", UiKit.TEAL, Loc.t("res_xp"), "+%d" % int(_run.get("xp_earned", 0)), UiKit.TEAL))
 	grid.add_child(_stat_cell("play", UiKit.GREEN, Loc.t("res_time"), UiKit.format_time(float(_run.get("time", 0.0))), UiKit.TEXT))
 	grid.add_child(_stat_cell("cat", UiKit.ACCENT, Loc.t("res_level"), "%d" % int(_run.get("level", GameData.level)), UiKit.TEXT))
-	if lost > 0:
-		# Rellena la celda que falta para mantener la rejilla equilibrada
+	# Rellena la celda que falta para mantener la rejilla equilibrada (2 columnas)
+	if (grid.get_child_count() % 2) == 1:
 		var fill := Control.new()
 		fill.custom_minimum_size = Vector2(380, 48)
 		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE

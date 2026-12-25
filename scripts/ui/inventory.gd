@@ -7,6 +7,7 @@ var _preview: PreviewStage = null
 var _money_pill: PanelContainer = null
 var _level_pill: PanelContainer = null
 var _equipped_label: Label = null
+var _loadout_label: Label = null
 var _xp_bar: ProgressBar = null
 var _xp_label: Label = null
 var _stats_box: VBoxContainer = null
@@ -97,6 +98,9 @@ func _build_ui() -> void:
 	_equipped_label = UiKit.label("", 22, UiKit.GOLD, "bold", HORIZONTAL_ALIGNMENT_CENTER)
 	_equipped_label.clip_text = true
 	left_col.add_child(_equipped_label)
+
+	_loadout_label = UiKit.wrap_label("", 14, UiKit.MUTED, "reg", HORIZONTAL_ALIGNMENT_CENTER)
+	left_col.add_child(_loadout_label)
 
 	var xp_row := UiKit.hbox(8)
 	xp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -232,6 +236,44 @@ func _refresh_preview() -> void:
 		var sk := GameData.skin_data()
 		var wp := GameData.weapon_stats()
 		_equipped_label.text = "%s  ·  %s" % [Loc.t(str(sk["name"])), Loc.t(str(wp["name"]))]
+	if _loadout_label != null and is_instance_valid(_loadout_label):
+		var wp2 := GameData.weapon_stats()
+		var role := Catalog.weapon_role(str(wp2.get("role", "guerrero")))
+		var special_key := "special_%s" % str(wp2.get("special", "cone"))
+		var lines: Array = []
+		lines.append("%s: %s  ·  %s: %s" % [Loc.t("stat_role"), Loc.t(str(role.get("name", "role_guerrero"))), Loc.t("stat_special"), Loc.t(special_key)])
+		var pet := GameData.pet_data()
+		if pet.is_empty():
+			lines.append("%s: %s" % [Loc.t("tab_pets"), Loc.t("pet_none")])
+		else:
+			lines.append("%s: %s (%s)" % [Loc.t("tab_pets"), Loc.t(str(pet.get("name", ""))), _pet_bonus_text(pet)])
+		var ptext := ""
+		for cid in GameData.party:
+			var comp := Catalog.companion(str(cid))
+			if comp.is_empty():
+				continue
+			if ptext != "":
+				ptext += ", "
+			ptext += Loc.t(str(comp.get("name", "")))
+		lines.append("%s: %s" % [Loc.t("party_title"), ptext if ptext != "" else Loc.t("pet_none")])
+		var fb := GameData.active_food_buff()
+		if fb.is_empty():
+			lines.append(Loc.t("buff_none"))
+		else:
+			var secs_i := maxi(0, int(ceil(GameData.food_seconds_left())))
+			lines.append(Loc.t("buff_active") % [Loc.t("buff_%s" % str(fb.get("buff", ""))), Loc.t("buff_time") % [secs_i / 60, secs_i % 60]])
+		_loadout_label.text = "\n".join(lines)
+
+
+func _pet_bonus_text(pet: Dictionary) -> String:
+	var bonus := str(pet.get("bonus", ""))
+	var amount := int(pet.get("amount", 0))
+	match bonus:
+		"hp":
+			return Loc.t("pet_bonus_hp") % amount
+		"speed", "damage", "money", "xp":
+			return Loc.t("pet_bonus_%s" % bonus) % amount
+	return ""
 
 
 func _refresh_xp() -> void:
@@ -267,13 +309,13 @@ func _refresh_stats() -> void:
 	if _stats_box == null or not is_instance_valid(_stats_box):
 		return
 	_clear(_stats_box)
-	var best_wave := clampi(GameData.dungeon_best_wave, 0, Catalog.WAVES.size())
+	var best_wave := clampi(GameData.dungeon_best_wave, 0, Catalog.total_waves())
 	_stats_box.add_child(_stat_row("star", UiKit.ACCENT, Loc.t("stat_level"), "%d" % GameData.level))
 	_stats_box.add_child(_stat_row("heart", UiKit.DANGER, Loc.t("stat_hp"), "%d" % GameData.max_hp()))
 	_stats_box.add_child(_stat_row("bolt", UiKit.TEAL, Loc.t("stat_en"), "%d" % GameData.max_energy()))
 	_stats_box.add_child(_stat_row("coin", UiKit.GOLD, Loc.t("stat_money"), "%d" % GameData.money))
 	_stats_box.add_child(_stat_row("shield", Color(0.72, 0.56, 1.0), Loc.t("stat_clears"), "%d" % GameData.dungeon_clears))
-	_stats_box.add_child(_stat_row("trophy", UiKit.GOLD, Loc.t("stat_best_wave"), "%d / %d" % [best_wave, Catalog.WAVES.size()]))
+	_stats_box.add_child(_stat_row("trophy", UiKit.GOLD, Loc.t("stat_best_wave"), "%d / %d" % [best_wave, Catalog.total_waves()]))
 	_stats_box.add_child(_stat_row("skull", Color(0.85, 0.62, 0.95), Loc.t("stat_kills"), "%d" % GameData.total_kills))
 	if GameData.dungeon_best_time > 0.0:
 		_stats_box.add_child(_stat_row("play", UiKit.GREEN, Loc.t("res_time"), UiKit.format_time(GameData.dungeon_best_time)))
