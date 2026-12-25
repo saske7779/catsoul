@@ -112,7 +112,9 @@ jobs:
           set -o pipefail
           godot --headless --path . res://tools/smoke_test.tscn 2>&1 | tee /tmp/smoke.log
           grep -q "SMOKE_OK" /tmp/smoke.log
-          if grep -nE "SCRIPT ERROR|Parse Error|Compile Error|ERROR:" /tmp/smoke.log; then
+          # Los avisos de recursos vivos al cerrar el proceso headless son normales
+          # (tema y streams estáticos); cualquier otro error sí hace fallar el paso.
+          if grep -nE "SCRIPT ERROR|Parse Error|Compile Error|ERROR:" /tmp/smoke.log | grep -vE "resources still in use at exit"; then
             echo "::error::La prueba de humo registró errores (ver arriba)"
             exit 1
           fi

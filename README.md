@@ -124,7 +124,7 @@ godot --path .
 
 ### Compilación automática (CI)
 
-`.github/workflows/build-android.yml` hace todo lo anterior en `ubuntu-latest`: instala JDK 17, Android SDK (`platform-tools`, `platforms;android-34`, `build-tools;34.0.0`), Godot 4.4.1 y sus plantillas, genera el audio con `ffmpeg`, crea el keystore, importa, comprueba scripts/escenas (`tools/check_scripts.gd`), exporta con `--export-release "Android"`, verifica que el APK no supere 60 MB, lo sube como artefacto, lo envía por Telegram (secretos `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`) y, en tags `v*`, crea la Release con el APK.
+`.github/workflows/build-android.yml` hace todo lo anterior en `ubuntu-latest`: instala JDK 17, Android SDK (`platform-tools`, `platforms;android-34`, `build-tools;34.0.0`), Godot 4.4.1 y sus plantillas, genera el audio con `ffmpeg`, crea el keystore, importa, comprueba scripts/escenas (`tools/check_scripts.gd`), ejecuta una prueba de humo sin ventana que instancia las 9 escenas reales (`tools/smoke_test.gd`) y falla ante cualquier error de script, exporta con `--export-release "Android"`, verifica que el APK no supere 60 MB, lo sube como artefacto, lo envía por Telegram (secretos `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`) y, en tags `v*`, crea la Release con el APK.
 
 Configurar los secretos (una sola vez, con GitHub CLI):
 
@@ -165,7 +165,8 @@ tools/
   build_audio.sh           WAV → OGG Vorbis 44.1 kHz mono
   gen_icons.py             Generador de PNG del icono (Python puro)
   ci_editor_settings.py    Configura Godot para Android en CI
-  check_scripts.gd         Comprobación de scripts/escenas/recursos en CI
+  check_scripts.gd/.tscn   Comprobación de scripts, escenas, iconos, audio y catálogo en CI
+  smoke_test.gd/.tscn      Prueba de humo headless: instancia todas las escenas y detecta errores
 .github/workflows/build-android.yml
 ```
 
