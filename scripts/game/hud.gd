@@ -4,6 +4,7 @@ extends CanvasLayer
 
 signal attack_pressed
 signal dodge_pressed
+signal jump_pressed
 signal interact_pressed
 signal potion_pressed
 signal dialog_action(action_id: String, payload: Variant)
@@ -28,6 +29,7 @@ var _level_pill: PanelContainer
 var _potion_btn: TouchButton
 var _attack_btn: TouchButton
 var _dodge_btn: TouchButton
+var _jump_btn: TouchButton
 var _interact_btn: TouchButton
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
@@ -211,6 +213,14 @@ func _build() -> void:
 	_dodge_btn.pressed_down.connect(_on_dodge_pressed)
 	_safe_root.add_child(_dodge_btn)
 	_pin(_dodge_btn, Control.PRESET_BOTTOM_RIGHT, -314, -152, -218, -56)
+
+	_jump_btn = TouchButton.new()
+	_jump_btn.name = "JumpButton"
+	_jump_btn.configure(41.0, "jump", "", Color(0.66, 0.56, 1.0, 0.3), Color(0.66, 0.56, 1.0, 0.78))
+	_jump_btn.icon_scale = 0.5
+	_jump_btn.pressed_down.connect(_on_jump_pressed)
+	_safe_root.add_child(_jump_btn)
+	_pin(_jump_btn, Control.PRESET_BOTTOM_RIGHT, -406, -180, -324, -98)
 
 	_interact_btn = TouchButton.new()
 	_interact_btn.name = "InteractButton"
@@ -411,6 +421,10 @@ func is_dodge_held() -> bool:
 	return _dodge_btn != null and _dodge_btn.is_down()
 
 
+func is_jump_held() -> bool:
+	return _jump_btn != null and _jump_btn.is_down()
+
+
 func clear_interact() -> void:
 	if _prompt_visible:
 		_prompt_visible = false
@@ -505,6 +519,10 @@ func _on_attack_pressed() -> void:
 
 func _on_dodge_pressed() -> void:
 	dodge_pressed.emit()
+
+
+func _on_jump_pressed() -> void:
+	jump_pressed.emit()
 
 
 func _on_interact_pressed() -> void:

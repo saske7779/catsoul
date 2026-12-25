@@ -30,7 +30,7 @@ const STRINGS := {
 		"confirm": "Confirmar",
 		"yes": "Sí",
 		"no": "No",
-		"version": "v1.0.0",
+		"version": "v1.1.0",
 		"tap_to_start": "Toca para continuar",
 		"loading": "Cargando...",
 		"tip_prefix": "Consejo",
@@ -196,7 +196,7 @@ const STRINGS := {
 		"res_menu": "Menú principal",
 		"res_record": "¡Nuevo récord!",
 		"credits_title": "Créditos",
-		"credits_body": "CATSOUL: Las Nueve Vidas\n\nUn juego de aventura 3D offline creado con Godot Engine 4.4 (licencia MIT).\n\nDiseño, programación, modelos de bajo polinomio, texturas, iconos, música y efectos de sonido: 100% procedurales y locales. El juego no necesita conexión a internet.\n\nTipografías:\n• Poppins (SemiBold, Medium, Bold) — Indian Type Foundry, SIL Open Font License 1.1\n• Lilita One — Juan Montoreano, SIL Open Font License 1.1\n\nMúsica y sonido: sintetizados por código y codificados en OGG Vorbis.\n\nHoja de ruta (próximas versiones): chat online, multijugador, subastas, banco compartido, pagos con USDT, pase VIP, rankings diarios/semanales/mensuales, casas, coches y más contenido para la mazmorra.\n\n¡Gracias por jugar!",
+		"credits_body": "CATSOUL: Las Nueve Vidas v1.1\n\nUn juego de aventura 3D offline creado con Godot Engine 4.4 (licencia MIT).\n\nNovedades v1.1 «Patas y Agua»: gato cuadrúpedo con animación de trote, espada en la boca y zarpazo con garras; salto; lago y río con vadeo, natación y salpicaduras; plaza, casas y bosque más cuidados.\n\nDiseño, programación, modelos de bajo polinomio, texturas, iconos, música y efectos de sonido: 100% procedurales y locales. El juego no necesita conexión a internet.\n\nTipografías:\n• Poppins (SemiBold, Medium, Bold) — Indian Type Foundry, SIL Open Font License 1.1\n• Lilita One — Juan Montoreano, SIL Open Font License 1.1\n\nMúsica y sonido: sintetizados por código y codificados en OGG Vorbis.\n\nHoja de ruta (próximas versiones): mascotas y más skins, mazmorra de varios niveles, zonas nuevas, casas comprables con interior, multijugador offline y más contenido.\n\n¡Gracias por jugar!",
 		"loading_more": "Cargando...",
 		"error_load": "No se pudo cargar la escena"
 	},
@@ -226,7 +226,7 @@ const STRINGS := {
 		"confirm": "Confirm",
 		"yes": "Yes",
 		"no": "No",
-		"version": "v1.0.0",
+		"version": "v1.1.0",
 		"tap_to_start": "Tap to continue",
 		"loading": "Loading...",
 		"tip_prefix": "Tip",
@@ -392,7 +392,7 @@ const STRINGS := {
 		"res_menu": "Main menu",
 		"res_record": "New record!",
 		"credits_title": "Credits",
-		"credits_body": "CATSOUL: Nine Lives\n\nAn offline 3D adventure game built with Godot Engine 4.4 (MIT license).\n\nDesign, programming, low-poly models, textures, icons, music and sound effects: 100% procedural and local. The game needs no internet connection.\n\nFonts:\n• Poppins (SemiBold, Medium, Bold) — Indian Type Foundry, SIL Open Font License 1.1\n• Lilita One — Juan Montoreano, SIL Open Font License 1.1\n\nMusic and sound: synthesized in code and encoded as OGG Vorbis.\n\nRoadmap (future versions): online chat, multiplayer, auctions, shared bank, USDT payments, VIP pass, daily/weekly/monthly leaderboards, houses, cars and more dungeon content.\n\nThanks for playing!",
+		"credits_body": "CATSOUL: Nine Lives v1.1\n\nAn offline 3D adventure game built with Godot Engine 4.4 (MIT license).\n\nNew in v1.1 “Paws & Water”: four-legged cat with trot animation, sword in mouth and claw swipes; jumping; lake and river with wading, swimming and splashes; a more polished plaza, houses and forest.\n\nDesign, programming, low-poly models, textures, icons, music and sound effects: 100% procedural and local. The game needs no internet connection.\n\nFonts:\n• Poppins (SemiBold, Medium, Bold) — Indian Type Foundry, SIL Open Font License 1.1\n• Lilita One — Juan Montoreano, SIL Open Font License 1.1\n\nMusic and sound: synthesized in code and encoded as OGG Vorbis.\n\nRoadmap (future versions): pets and more skins, multi-floor dungeon, new zones, buyable houses with interiors, offline multiplayer and more content.\n\nThanks for playing!",
 		"loading_more": "Loading...",
 		"error_load": "Could not load the scene"
 	}

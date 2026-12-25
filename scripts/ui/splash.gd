@@ -1,7 +1,7 @@
 extends Control
 ## Pantalla de carga: logo, barra de progreso, consejo aleatorio y carga en hilo del menú.
 
-const MIN_TIME := 1.6
+const MIN_TIME := 3.2
 
 var _logo: TextureRect = null
 var _bar: ProgressBar = null
@@ -178,7 +178,7 @@ func _process(delta: float) -> void:
 		else:
 			_fail()
 
-	_shown_progress = move_toward(_shown_progress, _target_progress, delta * 0.85)
+	_shown_progress = move_toward(_shown_progress, _target_progress, delta * 0.36)
 	if _bar != null:
 		_bar.value = clampf(_shown_progress, 0.0, 1.0)
 

@@ -7,16 +7,26 @@ const PORTAL_POS := Vector3(0.0, 0.0, -18.0)
 const LAKE_CENTER := Vector2(-29.0, -21.0)
 const RUINS_CENTER := Vector3(33.0, 0.0, -31.0)
 const NPC_POS := {
-	"guide": Vector3(7.6, 0.0, 6.2),
-	"merchant": Vector3(-7.6, 0.0, 6.2),
-	"kitten": Vector3(3.4, 0.0, 8.4),
+	"guide": Vector3(6.4, 0.0, 6.0),
+	"merchant": Vector3(-6.4, 0.0, 6.0),
+	"kitten": Vector3(2.6, 0.0, 7.8),
 	"guardian": Vector3(0.0, 0.0, -11.8),
 }
 const SIGN_DATA := [
-	{"zone": "plaza", "pos": Vector3(-4.8, 0.0, 9.4)},
+	{"zone": "plaza", "pos": Vector3(-3.4, 0.0, 8.0)},
 	{"zone": "forest", "pos": Vector3(16.0, 0.0, 4.8)},
-	{"zone": "lake", "pos": Vector3(-16.0, 0.0, -2.6)},
-	{"zone": "ruins", "pos": Vector3(20.0, 0.0, -21.5)},
+	{"zone": "lake", "pos": Vector3(-14.2, 0.0, -5.4)},
+	{"zone": "ruins", "pos": Vector3(22.5, 0.0, -16.5)},
+]
+const WATER_Y := 0.1
+const RIVER_Y := 0.085
+const RIVER_POINTS := [Vector2(-20.8, -17.2), Vector2(-17.8, 2.0), Vector2(-17.0, 20.0), Vector2(-10.5, 39.0)]
+const RIVER_WIDTH := 3.4
+const HOUSE_SPOTS := [
+	{"id": "forest", "pos": Vector3(10.8, 0.0, -8.4), "wall": Color(0.9, 0.82, 0.7), "roof": Color(0.72, 0.34, 0.28), "w": 3.6, "d": 3.2, "h": 2.6},
+	{"id": "moon", "pos": Vector3(-10.8, 0.0, -8.4), "wall": Color(0.72, 0.64, 0.88), "roof": Color(0.42, 0.26, 0.6), "w": 3.4, "d": 3.0, "h": 2.5},
+	{"id": "garden", "pos": Vector3(12.6, 0.0, 9.8), "wall": Color(0.92, 0.76, 0.56), "roof": Color(0.2, 0.5, 0.56), "w": 3.8, "d": 3.2, "h": 2.7},
+	{"id": "sakura", "pos": Vector3(-12.6, 0.0, 9.8), "wall": Color(0.9, 0.7, 0.72), "roof": Color(0.36, 0.2, 0.38), "w": 3.4, "d": 3.0, "h": 2.5},
 ]
 
 var player: Player = null
@@ -32,7 +42,7 @@ var _tree_points: Array = []
 var _flicker: Array = []
 var _floaters: Array = []
 var _water: MeshInstance3D = null
-var _water_base_y: float = 0.04
+var _water_base_y: float = WATER_Y
 var _time: float = 0.0
 var _portal_lock: float = 0.0
 var _leaving: bool = false
@@ -52,8 +62,10 @@ func _ready() -> void:
 	_build_plaza()
 	_build_houses()
 	_build_lake()
+	_build_river()
 	_build_ruins()
 	_build_nature()
+	_build_decor()
 	_build_interactables()
 	_build_player_and_hud()
 	AudioManager.play_music("world")
@@ -129,14 +141,29 @@ func _reserve_points() -> void:
 	for c in Catalog.CHESTS:
 		var cp: Vector3 = c["pos"]
 		_reserve(cp.x, cp.z, 3.3)
-	for h in [Vector2(10.8, -8.4), Vector2(-10.8, -8.4), Vector2(12.6, 9.8), Vector2(-12.6, 9.8)]:
-		_reserve(h.x, h.y, 4.6)
+	for h in HOUSE_SPOTS:
+		var hp: Vector3 = h["pos"]
+		_reserve(hp.x, hp.z, 5.0)
 	for a in _lantern_angles():
-		_reserve(sin(deg_to_rad(a)) * 10.3, cos(deg_to_rad(a)) * 10.3, 1.4)
+		_reserve(sin(deg_to_rad(a)) * 10.3, cos(deg_to_rad(a)) * 10.3, 1.5)
+	for i in RIVER_POINTS.size() - 1:
+		var a2: Vector2 = RIVER_POINTS[i]
+		var b2: Vector2 = RIVER_POINTS[i + 1]
+		_reserve((a2.x + b2.x) * 0.5, (a2.y + b2.y) * 0.5, 0.5)
 
 
+## Ángulos (grados) de las farolas de la plaza, elegidos para no chocar con NPCs, carteles ni casas.
 func _lantern_angles() -> Array:
-	return [20.0, 55.0, 112.0, 158.0, 208.0, 238.0, 302.0, 340.0]
+	return [62.0, 105.0, 132.0, 168.0, 200.0, 245.0, 285.0, 300.0]
+
+
+func _river_distance(p: Vector2) -> float:
+	var best := 1e9
+	for i in RIVER_POINTS.size() - 1:
+		var a: Vector2 = RIVER_POINTS[i]
+		var b: Vector2 = RIVER_POINTS[i + 1]
+		best = minf(best, _dist_to_segment(p, a, b))
+	return best
 
 
 # ============================================================ ENVIRONMENT ====
@@ -295,10 +322,10 @@ func _build_lantern(p: Vector3) -> void:
 
 # ================================================================= CASAS ====
 func _build_houses() -> void:
-	_house(Vector3(10.8, 0.0, -8.4), Color(0.9, 0.82, 0.7), Color(0.72, 0.34, 0.28), 3.6, 3.2, 2.6)
-	_house(Vector3(-10.8, 0.0, -8.4), Color(0.72, 0.64, 0.88), Color(0.42, 0.26, 0.6), 3.4, 3.0, 2.5)
-	_house(Vector3(12.6, 0.0, 9.8), Color(0.92, 0.76, 0.56), Color(0.2, 0.5, 0.56), 3.8, 3.2, 2.7)
-	_house(Vector3(-12.6, 0.0, 9.8), Color(0.9, 0.7, 0.72), Color(0.36, 0.2, 0.38), 3.4, 3.0, 2.5)
+	for hd in HOUSE_SPOTS:
+		var h: Dictionary = hd
+		var pos: Vector3 = h["pos"]
+		_house(pos, h["wall"], h["roof"], float(h["w"]), float(h["d"]), float(h["h"]))
 
 
 func _house(pos: Vector3, wall_col: Color, roof_col: Color, w: float, d: float, h: float) -> void:
@@ -308,26 +335,54 @@ func _house(pos: Vector3, wall_col: Color, roof_col: Color, w: float, d: float, 
 	n.rotation.y = _yaw_to(pos, Vector3.ZERO)
 	add_child(n)
 	var wood := Color(0.38, 0.24, 0.18)
-	_part(n, MF.box_mesh(Vector3(w + 0.24, 0.3, d + 0.24)), Color(0.5, 0.44, 0.52), Vector3(0, 0.15, 0))
+	var wood_dark := Color(0.28, 0.18, 0.14)
+	var front := -d * 0.5
+	_part(n, MF.box_mesh(Vector3(w + 0.3, 0.3, d + 0.3)), Color(0.5, 0.44, 0.52), Vector3(0, 0.15, 0))
 	_part(n, MF.box_mesh(Vector3(w, h, d)), wall_col, Vector3(0, 0.3 + h * 0.5, 0))
+	# Zócalo de piedra
+	_part(n, MF.box_mesh(Vector3(w + 0.08, 0.42, d + 0.08)), wall_col.darkened(0.22), Vector3(0, 0.51, 0))
 	# Vigas decorativas
 	for sx in [-1.0, 1.0]:
-		_part(n, MF.box_mesh(Vector3(0.16, h, 0.14)), wood, Vector3(sx * (w * 0.5 - 0.02), 0.3 + h * 0.5, -d * 0.5 - 0.03))
-	_part(n, MF.box_mesh(Vector3(w + 0.12, 0.16, 0.14)), wood, Vector3(0, 0.3 + h - 0.08, -d * 0.5 - 0.03))
-	var roof_h := 1.4
-	_part(n, MF.prism_mesh(Vector3(w + 0.7, roof_h, d + 0.7)), roof_col, Vector3(0, 0.3 + h + roof_h * 0.5, 0))
-	_part(n, MF.box_mesh(Vector3(w + 0.78, 0.12, 0.2)), roof_col.darkened(0.2), Vector3(0, 0.3 + h + 0.05, -d * 0.5 - 0.36))
-	# Puerta
-	_part(n, MF.box_mesh(Vector3(0.86, 1.56, 0.12)), wood, Vector3(0, 0.3 + 0.78, -d * 0.5 - 0.05))
-	_part(n, MF.sphere_mesh(0.055, 6, 3), Color(1.0, 0.82, 0.4), Vector3(0.26, 0.3 + 0.82, -d * 0.5 - 0.13), Vector3.ZERO, Vector3.ONE, 1.6)
-	# Ventanas iluminadas
-	var win_col := Color(1.0, 0.84, 0.5)
+		_part(n, MF.box_mesh(Vector3(0.16, h, 0.14)), wood, Vector3(sx * (w * 0.5 - 0.02), 0.3 + h * 0.5, front - 0.03))
+		_part(n, MF.box_mesh(Vector3(0.14, h, 0.14)), wood, Vector3(sx * (w * 0.5 + 0.02), 0.3 + h * 0.5, d * 0.5 + 0.03))
+	_part(n, MF.box_mesh(Vector3(w + 0.12, 0.16, 0.14)), wood, Vector3(0, 0.3 + h - 0.08, front - 0.03))
+	_part(n, MF.box_mesh(Vector3(w + 0.12, 0.14, 0.12)), wood, Vector3(0, 0.3 + h * 0.52, front - 0.03))
+	var roof_h := 1.45
+	_part(n, MF.prism_mesh(Vector3(w + 0.8, roof_h, d + 0.8)), roof_col, Vector3(0, 0.3 + h + roof_h * 0.5, 0))
+	# Tejas escalonadas y caballete
+	_part(n, MF.box_mesh(Vector3(w + 0.9, 0.14, 0.26)), roof_col.darkened(0.22), Vector3(0, 0.3 + h + 0.07, front - 0.4))
+	_part(n, MF.box_mesh(Vector3(w + 0.9, 0.14, 0.26)), roof_col.darkened(0.22), Vector3(0, 0.3 + h + 0.07, d * 0.5 + 0.4))
+	_part(n, MF.box_mesh(Vector3(0.18, 0.16, d + 0.86)), roof_col.lightened(0.16), Vector3(0, 0.3 + h + roof_h, 0))
+	# Molduras de las ventanas
 	for sx in [-1.0, 1.0]:
 		var wx: float = float(sx) * (w * 0.5 - 0.68)
 		var wy := 0.3 + h * 0.56
-		_part(n, MF.box_mesh(Vector3(0.24, 0.66, 0.08)), wood, Vector3(wx, wy, -d * 0.5 - 0.04))
-		_part(n, MF.box_mesh(Vector3(0.56, 0.24, 0.08)), wood, Vector3(wx, wy, -d * 0.5 - 0.04))
-		_part(n, MF.box_mesh(Vector3(0.2, 0.2, 0.06)), Color(1.0, 0.86, 0.55), Vector3(wx, wy, -d * 0.5 - 0.055), Vector3.ZERO, Vector3.ONE, 1.8)
+		_part(n, MF.box_mesh(Vector3(0.24, 0.66, 0.08)), wood, Vector3(wx, wy, front - 0.04))
+		_part(n, MF.box_mesh(Vector3(0.56, 0.24, 0.08)), wood, Vector3(wx, wy, front - 0.04))
+		_part(n, MF.box_mesh(Vector3(0.2, 0.2, 0.06)), Color(1.0, 0.86, 0.55), Vector3(wx, wy, front - 0.055), Vector3.ZERO, Vector3.ONE, 1.8)
+		# Ventana lateral
+		_part(n, MF.box_mesh(Vector3(0.07, 0.6, 0.62)), wood, Vector3(float(sx) * (w * 0.5 + 0.04), wy, 0.0))
+		_part(n, MF.box_mesh(Vector3(0.06, 0.44, 0.46)), Color(1.0, 0.86, 0.55), Vector3(float(sx) * (w * 0.5 + 0.06), wy, 0.0), Vector3.ZERO, Vector3.ONE, 1.6)
+		# Jardinera con flores bajo la ventana frontal
+		_part(n, MF.box_mesh(Vector3(0.7, 0.16, 0.22)), wood_dark, Vector3(wx, wy - 0.48, front - 0.14))
+		_part(n, MF.sphere_mesh(0.12, 6, 3), Color(0.32, 0.58, 0.32), Vector3(wx, wy - 0.36, front - 0.14), Vector3.ZERO, Vector3(2.6, 0.7, 1.0))
+		for k in 3:
+			var fc := Color(1.0, 0.62, 0.76) if (k + int(sx + 1.0)) % 2 == 0 else Color(1.0, 0.86, 0.42)
+			_part(n, MF.sphere_mesh(0.075, 6, 3), fc, Vector3(wx - 0.24 + float(k) * 0.24, wy - 0.27, front - 0.16), Vector3.ZERO, Vector3(1.0, 0.7, 1.0), 0.3)
+	# Puerta con marco, escalón y farolillo
+	var door_col := wood.lightened(0.08)
+	_part(n, MF.box_mesh(Vector3(1.12, 1.74, 0.1)), wood_dark, Vector3(0, 0.3 + 0.87, front - 0.02))
+	_part(n, MF.box_mesh(Vector3(0.9, 1.58, 0.12)), door_col, Vector3(0, 0.3 + 0.79, front - 0.06))
+	_part(n, MF.box_mesh(Vector3(0.08, 1.58, 0.13)), wood_dark, Vector3(0, 0.3 + 0.79, front - 0.065))
+	for sx in [-1.0, 1.0]:
+		_part(n, MF.sphere_mesh(0.045, 6, 3), Color(1.0, 0.82, 0.4), Vector3(float(sx) * 0.24, 0.3 + 0.82, front - 0.14), Vector3.ZERO, Vector3.ONE, 1.6)
+	_part(n, MF.box_mesh(Vector3(1.35, 0.16, 0.62)), Color(0.58, 0.52, 0.6), Vector3(0, 0.08, front - 0.36))
+	_part(n, MF.box_mesh(Vector3(1.12, 0.14, 0.4)), Color(0.66, 0.6, 0.68), Vector3(0, 0.22, front - 0.24))
+	_part(n, MF.box_mesh(Vector3(0.3, 0.06, 0.1)), wood_dark, Vector3(0.92, 0.3 + h * 0.72, front - 0.1))
+	_part(n, MF.sphere_mesh(0.13, 8, 4), Color(1.0, 0.82, 0.46), Vector3(0.92, 0.3 + h * 0.72 - 0.14, front - 0.1), Vector3.ZERO, Vector3(1.0, 1.2, 1.0), 2.4)
+	if not _low_q:
+		var door_light := EnvKit.add_omni(n, Vector3(0.92, 0.3 + h * 0.72 - 0.14, front - 0.55), Color(1.0, 0.76, 0.46), 1.1, 5.5, false)
+		_flicker.append({"light": door_light, "base": 1.1, "speed": 2.2, "phase": pos.x + pos.z})
 	# Chimenea
 	_part(n, MF.box_mesh(Vector3(0.46, 1.3, 0.46)), Color(0.52, 0.38, 0.36), Vector3(w * 0.25, 0.3 + h + 0.95, d * 0.1))
 	_part(n, MF.box_mesh(Vector3(0.58, 0.14, 0.58)), Color(0.4, 0.3, 0.32), Vector3(w * 0.25, 0.3 + h + 1.64, d * 0.1))
@@ -336,35 +391,49 @@ func _house(pos: Vector3, wall_col: Color, roof_col: Color, w: float, d: float, 
 
 # ================================================================== LAGO ====
 func _build_lake() -> void:
-	_disc(LAKE_CENTER, 10.6, Color(0.84, 0.76, 0.56), 0.016, 30)
-	_disc(LAKE_CENTER, 9.5, Color(0.7, 0.64, 0.5), 0.022, 30)
-	# Agua (dos capas semitransparentes)
+	_disc(LAKE_CENTER, 11.4, Color(0.84, 0.76, 0.56), 0.016, 34)
+	_disc(LAKE_CENTER, 10.1, Color(0.66, 0.6, 0.46), 0.022, 32)
+	# Lecho del lago en anillos concéntricos: el agua es translúcida y deja ver la profundidad.
+	_part(self, MF.cyl_mesh(8.95, 8.95, 0.03, 40), Color(0.22, 0.62, 0.54), Vector3(LAKE_CENTER.x, 0.046, LAKE_CENTER.y))
+	_part(self, MF.cyl_mesh(7.2, 7.2, 0.03, 36), Color(0.17, 0.5, 0.62), Vector3(LAKE_CENTER.x, 0.056, LAKE_CENTER.y))
+	_part(self, MF.cyl_mesh(5.4, 5.4, 0.03, 32), Color(0.12, 0.36, 0.64), Vector3(LAKE_CENTER.x + 0.8, 0.066, LAKE_CENTER.y - 0.6))
+	_part(self, MF.cyl_mesh(3.4, 3.4, 0.03, 26), Color(0.08, 0.25, 0.54), Vector3(LAKE_CENTER.x + 0.8, 0.076, LAKE_CENTER.y - 0.6))
+	_part(self, MF.cyl_mesh(1.6, 1.6, 0.03, 20), Color(0.06, 0.17, 0.44), Vector3(LAKE_CENTER.x + 0.8, 0.086, LAKE_CENTER.y - 0.6))
+	# Piedrecitas y algas en el fondo
+	for i in 12:
+		var ang0 := _rng.randf_range(0.0, TAU)
+		var d0 := _rng.randf_range(2.0, 7.6)
+		var sp := Vector3(LAKE_CENTER.x + cos(ang0) * d0, 0.1, LAKE_CENTER.y + sin(ang0) * d0)
+		var sr := _rng.randf_range(0.16, 0.34)
+		_part(self, MF.sphere_mesh(sr, 7, 3), Color(0.32, 0.46, 0.6) if i % 2 == 0 else Color(0.2, 0.4, 0.46), sp, Vector3.ZERO, Vector3(1.2, 0.45, 1.0))
+	# Superficie del agua (translúcida) + brillo
 	_water = MeshInstance3D.new()
 	_water.name = "Water"
-	_water.mesh = MF.cyl_mesh(8.9, 8.9, 0.02, 34)
-	_water.material_override = MF.alpha_mat(Color(0.24, 0.64, 0.95, 0.72), 0.2, true)
+	_water.mesh = MF.cyl_mesh(8.95, 8.95, 0.02, 44)
+	_water.material_override = MF.alpha_mat(Color(0.26, 0.74, 0.97, 0.4), 0.1, true)
 	_water.position = Vector3(LAKE_CENTER.x, _water_base_y, LAKE_CENTER.y)
-	_water.rotation = Vector3(0, 0.4, 0)
 	add_child(_water)
-	var deep := MeshInstance3D.new()
-	deep.name = "WaterDeep"
-	deep.mesh = MF.cyl_mesh(5.4, 5.4, 0.02, 26)
-	deep.material_override = MF.alpha_mat(Color(0.14, 0.36, 0.78, 0.6), 0.15, true)
-	deep.position = Vector3(LAKE_CENTER.x + 0.8, _water_base_y + 0.012, LAKE_CENTER.y - 0.6)
-	add_child(deep)
+	var sheen := MeshInstance3D.new()
+	sheen.name = "WaterSheen"
+	sheen.mesh = MF.cyl_mesh(8.95, 8.95, 0.012, 44)
+	sheen.material_override = MF.alpha_mat(Color(0.62, 0.92, 1.0, 0.16), 0.25, true)
+	sheen.position = Vector3(LAKE_CENTER.x, _water_base_y + 0.011, LAKE_CENTER.y)
+	add_child(sheen)
+	# Anillo de espuma en la orilla
+	_part(self, MF.torus_mesh(8.66, 8.98, 52, 4), Color(0.88, 0.97, 1.0), Vector3(LAKE_CENTER.x, _water_base_y + 0.02, LAKE_CENTER.y), Vector3.ZERO, Vector3.ONE, 0.55)
 	# Nenúfares
-	for i in 7:
+	for i in 8:
 		var ang := _rng.randf_range(0.0, TAU)
-		var d := _rng.randf_range(1.8, 6.8)
+		var d := _rng.randf_range(1.8, 7.2)
 		var p := Vector3(LAKE_CENTER.x + cos(ang) * d, _water_base_y + 0.035, LAKE_CENTER.y + sin(ang) * d)
 		var r := _rng.randf_range(0.4, 0.68)
 		_part(self, MF.cyl_mesh(r, r, 0.025, 10), Color(0.3, 0.66, 0.42), p, Vector3(0, _rng.randf_range(0.0, TAU), 0))
 		if i % 3 == 0:
 			_part(self, MF.sphere_mesh(0.14, 7, 4), Color(1.0, 0.68, 0.82), p + Vector3(0.1, 0.1, 0.05), Vector3.ZERO, Vector3(1.0, 0.75, 1.0), 0.3)
 	# Juncos en la orilla
-	for i in 18:
+	for i in 22:
 		var ang := _rng.randf_range(0.0, TAU)
-		var d := _rng.randf_range(9.55, 10.4)
+		var d := _rng.randf_range(9.7, 10.6)
 		var base := Vector3(LAKE_CENTER.x + cos(ang) * d, 0.0, LAKE_CENTER.y + sin(ang) * d)
 		var h := _rng.randf_range(1.0, 1.9)
 		for k in 3:
@@ -372,11 +441,63 @@ func _build_lake() -> void:
 			_part(self, MF.cyl_mesh(0.035, 0.05, h, 5), Color(0.3, 0.56, 0.34), base + off + Vector3(0, h * 0.5, 0), Vector3(_rng.randf_range(-0.12, 0.12), 0, _rng.randf_range(-0.12, 0.12)))
 			_part(self, MF.cyl_mesh(0.06, 0.06, 0.26, 5), Color(0.52, 0.34, 0.2), base + off + Vector3(0, h + 0.1, 0))
 	# Piedras junto al agua
-	for i in 9:
+	for i in 10:
 		var ang := _rng.randf_range(0.0, TAU)
-		var d := _rng.randf_range(9.8, 11.0)
+		var d := _rng.randf_range(10.2, 11.3)
 		var r := _rng.randf_range(0.3, 0.62)
 		_part(self, MF.sphere_mesh(r, 8, 4), Color(0.5, 0.5, 0.62), Vector3(LAKE_CENTER.x + cos(ang) * d, r * 0.25, LAKE_CENTER.y + sin(ang) * d), Vector3(0, _rng.randf_range(0.0, TAU), 0), Vector3(1.15, 0.62, 0.95))
+	# Destellos y luciérnagas sobre el agua
+	if not _low_q:
+		FX.ambient(self, Vector3(LAKE_CENTER.x, 0.9, LAKE_CENTER.y), Color(0.78, 0.95, 1.0), Vector3(7.5, 0.5, 7.5), 16, 0.85)
+
+
+## Río que baja del lago hacia el sur, vadeable, con orillas, piedras y juncos.
+func _build_river() -> void:
+	var mud := Color(0.52, 0.44, 0.34)
+	for i in RIVER_POINTS.size() - 1:
+		var a: Vector2 = RIVER_POINTS[i]
+		var b: Vector2 = RIVER_POINTS[i + 1]
+		var mid := (a + b) * 0.5
+		var diff := b - a
+		var length := diff.length() + 1.6
+		var yaw := atan2(diff.x, diff.y)
+		_part(self, MF.box_mesh(Vector3(RIVER_WIDTH + 3.2, 0.03, length)), Color(0.3, 0.5, 0.3), Vector3(mid.x, 0.02, mid.y), Vector3(0, yaw, 0))
+		_part(self, MF.box_mesh(Vector3(RIVER_WIDTH + 1.9, 0.03, length)), mud, Vector3(mid.x, 0.032, mid.y), Vector3(0, yaw, 0))
+		_part(self, MF.box_mesh(Vector3(RIVER_WIDTH + 0.3, 0.03, length)), Color(0.16, 0.44, 0.58), Vector3(mid.x, 0.05, mid.y), Vector3(0, yaw, 0))
+		var surf := MeshInstance3D.new()
+		surf.name = "RiverWater"
+		surf.mesh = MF.box_mesh(Vector3(RIVER_WIDTH - 0.2, 0.02, length))
+		surf.material_override = MF.alpha_mat(Color(0.28, 0.74, 0.96, 0.46), 0.12, true)
+		surf.position = Vector3(mid.x, RIVER_Y, mid.y)
+		surf.rotation = Vector3(0, yaw, 0)
+		add_child(surf)
+	# Piedras, juncos y flores a lo largo del río
+	for i in RIVER_POINTS.size() - 1:
+		var a: Vector2 = RIVER_POINTS[i]
+		var b: Vector2 = RIVER_POINTS[i + 1]
+		var dirv := (b - a).normalized()
+		var side := Vector2(-dirv.y, dirv.x)
+		var length := a.distance_to(b)
+		var n := int(length / 3.2)
+		for k in n:
+			var t := (float(k) + 0.5) / float(n)
+			var pt := a.lerp(b, t)
+			var sgn := 1.0 if (k + i) % 2 == 0 else -1.0
+			var rp := pt + side * sgn * (RIVER_WIDTH * 0.5 + 0.85)
+			var rr := 0.28 + 0.14 * float((k + i) % 3)
+			_part(self, MF.sphere_mesh(rr, 8, 4), Color(0.5, 0.5, 0.62), Vector3(rp.x, rr * 0.22, rp.y), Vector3(0, float(k) * 1.3, 0), Vector3(1.15, 0.6, 0.95))
+			if k % 2 == 0:
+				var bp := pt - side * sgn * (RIVER_WIDTH * 0.5 + 0.55)
+				for j in 2:
+					var off := Vector3(-dirv.x * 0.28 * float(j), 0.0, -dirv.y * 0.28 * float(j))
+					_part(self, MF.cyl_mesh(0.03, 0.045, 1.1, 5), Color(0.3, 0.56, 0.34), Vector3(bp.x, 0.55, bp.y) + off)
+					_part(self, MF.cyl_mesh(0.055, 0.055, 0.22, 5), Color(0.52, 0.34, 0.2), Vector3(bp.x, 1.16, bp.y) + off)
+			else:
+				var fp := pt + side * sgn * (RIVER_WIDTH * 0.5 + 0.55)
+				var fcol := Color(1.0, 0.86, 0.45) if k % 4 == 1 else Color(1.0, 0.62, 0.78)
+				_part(self, MF.sphere_mesh(0.09, 6, 3), fcol, Vector3(fp.x, 0.18, fp.y), Vector3.ZERO, Vector3(1.0, 0.65, 1.0), 0.3)
+	if not _low_q:
+		FX.ambient(self, Vector3(-16.0, 0.9, 10.0), Color(0.8, 0.96, 1.0), Vector3(3.4, 0.5, 17.0), 12, 0.8)
 
 
 # ================================================================ RUINAS ====
@@ -458,6 +579,8 @@ func _blocked(x: float, z: float, margin: float = 0.0) -> bool:
 	if p.distance_to(LAKE_CENTER) < 12.0 + margin:
 		return true
 	if p.distance_to(Vector2(RUINS_CENTER.x, RUINS_CENTER.z)) < 9.4 + margin:
+		return true
+	if _river_distance(p) < RIVER_WIDTH * 0.5 + 1.7 + margin:
 		return true
 	if absf(x) < 3.6 + margin and z < 1.0 and z > -20.5:
 		return true
@@ -584,6 +707,106 @@ func _tree(pos: Vector3, s: float, kind: int) -> void:
 	_collider_cyl(self, pos + Vector3(0, 1.1 * s, 0), 0.44 * s, 2.2 * s)
 
 
+# ================================================================ DECOR ====
+func _build_decor() -> void:
+	# Bancos de madera mirando al centro de la plaza (lejos de NPCs, carteles y farolas).
+	for ad in [86.0, 118.0, 212.0]:
+		var ang := deg_to_rad(float(ad))
+		_bench(Vector3(sin(ang) * 9.25, 0.0, cos(ang) * 9.25), ang)
+	# Macizos de arbustos con flores alrededor de la plaza y los caminos.
+	var bush_spots := [Vector2(-13.2, 3.9), Vector2(5.6, 12.6), Vector2(-4.6, 12.8), Vector2(13.9, 2.7), Vector2(8.6, 12.4), Vector2(-6.4, -13.6), Vector2(8.8, -13.2)]
+	for bs in bush_spots:
+		var b: Vector2 = bs
+		if _blocked(b.x, b.y, 0.3) or not _tree_free(b.x, b.y, 2.2):
+			continue
+		_bush(Vector3(b.x, 0.0, b.y), 1.0)
+	# Arbustos y setas por el bosque
+	var placed := 0
+	var attempts := 0
+	while placed < 10 and attempts < 160:
+		attempts += 1
+		var x := _rng.randf_range(19.0, 43.0)
+		var z := _rng.randf_range(-9.0, 22.0)
+		if _blocked(x, z, 0.4) or not _tree_free(x, z, 2.0):
+			continue
+		_bush(Vector3(x, 0.0, z), _rng.randf_range(0.72, 1.05))
+		placed += 1
+	placed = 0
+	attempts = 0
+	while placed < 16 and attempts < 220:
+		attempts += 1
+		var ang2 := _rng.randf_range(0.0, TAU)
+		var d2 := _rng.randf_range(13.5, 30.0)
+		var mx := cos(ang2) * d2
+		var mz := sin(ang2) * d2
+		if _blocked(mx, mz, 0.5) or not _tree_free(mx, mz, 1.4):
+			continue
+		_mushroom(Vector3(mx, 0.0, mz), _rng.randf_range(0.75, 1.35))
+		if placed % 3 == 0:
+			_mushroom(Vector3(mx + 0.34, 0.0, mz - 0.22), _rng.randf_range(0.5, 0.8))
+		placed += 1
+	# Flores silvestres extra por todo el mapa
+	var flower_cols := [Color(1.0, 0.86, 0.4), Color(1.0, 0.6, 0.75), Color(0.95, 0.95, 1.0), Color(0.72, 0.6, 1.0), Color(1.0, 0.55, 0.4)]
+	placed = 0
+	attempts = 0
+	while placed < 60 and attempts < 400:
+		attempts += 1
+		var ang3 := _rng.randf_range(0.0, TAU)
+		var d3 := _rng.randf_range(13.4, 46.0)
+		var fx := cos(ang3) * d3
+		var fz := sin(ang3) * d3
+		if _blocked(fx, fz, 0.3):
+			continue
+		var fc: Color = flower_cols[placed % flower_cols.size()]
+		_part(self, MF.sphere_mesh(0.09, 6, 3), fc, Vector3(fx, 0.14, fz), Vector3.ZERO, Vector3(1.0, 0.65, 1.0), 0.35)
+		_part(self, MF.cyl_mesh(0.02, 0.025, 0.16, 4), Color(0.24, 0.5, 0.26), Vector3(fx, 0.08, fz))
+		placed += 1
+	# Mariposas de colores sobre la plaza y el bosque
+	if not _low_q:
+		FX.ambient(self, Vector3(31.0, 1.8, 7.0), Color(1.0, 0.82, 0.5), Vector3(12.0, 1.4, 12.0), 14, 0.55)
+		FX.ambient(self, Vector3(0.0, 1.6, 8.0), Color(0.92, 0.7, 1.0), Vector3(8.0, 1.2, 5.0), 12, 0.5)
+
+
+func _bench(p: Vector3, yaw: float) -> void:
+	var n := Node3D.new()
+	n.name = "Bench"
+	n.position = p
+	n.rotation.y = yaw
+	add_child(n)
+	var wood := Color(0.62, 0.42, 0.26)
+	var wood_d := Color(0.46, 0.3, 0.2)
+	var metal := Color(0.22, 0.2, 0.28)
+	_part(n, MF.box_mesh(Vector3(1.7, 0.1, 0.5)), wood, Vector3(0, 0.48, 0))
+	_part(n, MF.box_mesh(Vector3(1.7, 0.08, 0.12)), wood_d, Vector3(0, 0.48, 0.22))
+	for sx in [-1.0, 1.0]:
+		_part(n, MF.box_mesh(Vector3(0.12, 0.48, 0.44)), metal, Vector3(float(sx) * 0.68, 0.24, 0))
+		_part(n, MF.box_mesh(Vector3(0.12, 0.62, 0.1)), metal, Vector3(float(sx) * 0.68, 0.76, 0.24))
+		_part(n, MF.box_mesh(Vector3(0.14, 0.08, 0.56)), metal, Vector3(float(sx) * 0.68, 0.52, 0.0))
+	for row in 2:
+		_part(n, MF.box_mesh(Vector3(1.7, 0.16, 0.08)), wood, Vector3(0, 0.68 + 0.2 * float(row), 0.27), Vector3(deg_to_rad(-8.0), 0, 0))
+	_collider_box(n, Vector3(0, 0.42, 0), Vector3(1.8, 0.9, 0.62))
+
+
+func _bush(p: Vector3, s: float) -> void:
+	var greens := [Color(0.24, 0.48, 0.28), Color(0.3, 0.56, 0.3), Color(0.2, 0.42, 0.3)]
+	_part(self, MF.sphere_mesh(0.66 * s, 9, 5), greens[_rng.randi_range(0, 2)], p + Vector3(0, 0.42 * s, 0), Vector3.ZERO, Vector3(1.0, 0.82, 1.0))
+	_part(self, MF.sphere_mesh(0.48 * s, 8, 4), greens[_rng.randi_range(0, 2)], p + Vector3(0.46 * s, 0.34 * s, -0.18 * s), Vector3.ZERO, Vector3(1.0, 0.8, 1.0))
+	_part(self, MF.sphere_mesh(0.44 * s, 8, 4), greens[_rng.randi_range(0, 2)], p + Vector3(-0.42 * s, 0.3 * s, 0.2 * s), Vector3.ZERO, Vector3(1.0, 0.8, 1.0))
+	var cols := [Color(1.0, 0.64, 0.78), Color(1.0, 0.86, 0.45), Color(0.86, 0.76, 1.0), Color(1.0, 0.98, 0.92)]
+	for i in 5:
+		var fa := _rng.randf_range(0.0, TAU)
+		var fd := _rng.randf_range(0.2, 0.62) * s
+		var fc: Color = cols[i % cols.size()]
+		_part(self, MF.sphere_mesh(0.1, 6, 3), fc, p + Vector3(cos(fa) * fd, 0.72 * s + sin(fa * 2.0) * 0.08, sin(fa) * fd), Vector3.ZERO, Vector3(1.0, 0.7, 1.0), 0.35)
+	_collider_cyl(self, p + Vector3(0, 0.4, 0), 0.62 * s, 0.8)
+
+
+func _mushroom(p: Vector3, s: float) -> void:
+	_part(self, MF.cyl_mesh(0.07 * s, 0.1 * s, 0.34 * s, 6), Color(0.94, 0.9, 0.82), p + Vector3(0, 0.17 * s, 0))
+	_part(self, MF.sphere_mesh(0.24 * s, 8, 4), Color(0.86, 0.32, 0.3), p + Vector3(0, 0.36 * s, 0), Vector3.ZERO, Vector3(1.0, 0.55, 1.0), 0.25)
+	_part(self, MF.sphere_mesh(0.05 * s, 5, 3), Color(1.0, 0.96, 0.9), p + Vector3(0.1 * s, 0.47 * s, 0.06 * s), Vector3.ZERO, Vector3(1.0, 0.5, 1.0), 0.4)
+
+
 # ========================================================== INTERACTUABLES ====
 func _build_interactables() -> void:
 	# NPCs
@@ -645,6 +868,13 @@ func _build_player_and_hud() -> void:
 	player.fx_root = self
 	player.bounds_radius = BOUNDS_RADIUS
 	player.bounds_center = Vector3.ZERO
+	# Cuerpos de agua: lago (vadeo en la orilla, natación en el centro) y río vadeable.
+	player.water_shapes = [
+		{"kind": "circle", "center": LAKE_CENTER, "radius": 8.95, "deep_radius": 5.2, "deep_offset": Vector2(0.8, -0.6), "y": WATER_Y + 0.03},
+		{"kind": "segment", "a": RIVER_POINTS[0], "b": RIVER_POINTS[1], "radius": RIVER_WIDTH * 0.5, "y": RIVER_Y + 0.035, "max_depth": 0.42},
+		{"kind": "segment", "a": RIVER_POINTS[1], "b": RIVER_POINTS[2], "radius": RIVER_WIDTH * 0.5, "y": RIVER_Y + 0.035, "max_depth": 0.48},
+		{"kind": "segment", "a": RIVER_POINTS[2], "b": RIVER_POINTS[3], "radius": RIVER_WIDTH * 0.5, "y": RIVER_Y + 0.035, "max_depth": 0.42},
+	]
 	add_child(player)
 	player.place_at(PLAYER_START, 0.0, 0.0)
 
@@ -653,6 +883,7 @@ func _build_player_and_hud() -> void:
 	hud.setup(player, "world", markers, 40.0)
 	hud.attack_pressed.connect(_on_attack_pressed)
 	hud.dodge_pressed.connect(_on_dodge_pressed)
+	hud.jump_pressed.connect(_on_jump_pressed)
 	hud.potion_pressed.connect(_on_potion_pressed)
 	hud.interact_pressed.connect(_interact)
 	hud.dialog_action.connect(_on_dialog_action)
@@ -667,6 +898,11 @@ func _on_attack_pressed() -> void:
 func _on_dodge_pressed() -> void:
 	if player != null and not hud.is_dialog_open():
 		player.try_dodge()
+
+
+func _on_jump_pressed() -> void:
+	if player != null and player.alive and not _leaving and not hud.is_dialog_open():
+		player.try_jump()
 
 
 func _on_potion_pressed() -> void:
@@ -884,4 +1120,6 @@ func _process(delta: float) -> void:
 			player.try_attack()
 		if hud.is_dodge_held():
 			player.try_dodge()
+		if hud.is_jump_held():
+			player.try_jump()
 	_update_focus()

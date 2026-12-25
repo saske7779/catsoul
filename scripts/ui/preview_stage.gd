@@ -78,10 +78,10 @@ func _build() -> void:
 	cam.fov = 33.0
 	cam.near = 0.1
 	cam.far = 30.0
-	cam.position = Vector3(0.0, 1.6, 4.3)
+	cam.position = Vector3(0.0, 1.08, 3.05)
 	cam.current = true
 	vp.add_child(cam)
-	cam.look_at(Vector3(0.0, 1.1, 0.0))
+	cam.look_at(Vector3(0.0, 0.58, 0.0))
 
 	turntable = Node3D.new()
 	turntable.name = "Turntable"
@@ -96,8 +96,8 @@ func _build() -> void:
 
 	cat = CatModel.new()
 	cat.name = "PreviewCat"
-	cat.position = Vector3(0, 0.07, 0)
-	cat.scale = Vector3.ONE * 1.04
+	cat.position = Vector3(0, 0.08, 0)
+	cat.scale = Vector3.ONE * 1.14
 	turntable.add_child(cat)
 	cat.set_moving(true)
 	_apply()

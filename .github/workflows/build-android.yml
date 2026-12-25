@@ -135,7 +135,8 @@ jobs:
             exit 1
           fi
           ls -lh build/CatSoul.apk
-          unzip -l build/CatSoul.apk | head -n 30
+          echo "--- Desglose del APK (25 archivos más grandes, bytes) ---"
+          unzip -l build/CatSoul.apk | sort -k1,1nr | head -n 26
           SIZE="$(stat -c%s build/CatSoul.apk)"
           echo "APK_BYTES=$SIZE" >> "$GITHUB_ENV"
           if [ "$SIZE" -gt "$APK_MAX_BYTES" ]; then

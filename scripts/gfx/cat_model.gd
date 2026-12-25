@@ -1,34 +1,48 @@
 class_name CatModel
 extends Node3D
-## Gato guerrero low-poly construido por código (cabeza, orejas, ojos, patas, cola y arma).
+## Gato guerrero low-poly cuadrúpedo construido por código.
+## Camina sobre 4 patas, mueve la cola y la cabeza, salta, nada y ataca con la espada
+## que lleva en la boca (o con las garras en las patas delanteras).
+
+const JUMP_SQUASH_TIME := 0.18
 
 var _built: bool = false
 var _t: float = 0.0
 var _moving: bool = false
 var _move_blend: float = 0.0
+var _swimming: bool = false
+var _airborne: bool = false
 var _blink: float = 0.0
+var _attack_timer: float = 0.0
+var _jump_timer: float = 0.0
 var _attack_tw: Tween = null
-var _kitsune_tw: Tween = null
+var _celebration_tw: Tween = null
+
 var _body_root: Node3D
+var _lunge: Node3D
+var _neck: Node3D
+var _head: Node3D
 var _fur_parts: Array = []
 var _belly_parts: Array = []
 var _accent_parts: Array = []
 var _eye_parts: Array = []
 var _legs: Array = []
-var _tail: Node3D
-var _sway: Node3D = null
-var _paw_r: Node3D
-var _paw_l: Node3D
+var _tail_segs: Array = []
+var _front_left_lower: Node3D = null
+var _front_right_lower: Node3D = null
 var _weapon_pivot: Node3D
 var _weapon_root: Node3D = null
 var _claw_l: Node3D = null
-var _rest := Vector3(-0.25, 0.0, -0.35)
+var _claw_r: Node3D = null
+var _weapon_style: String = "katana"
+var _rest_rot := Vector3(-0.42, 0.22, -0.62)
 
 
 func _init() -> void:
 	_build()
 
 
+# ================================================================ CONSTRUCCIÓN ====
 func _build() -> void:
 	if _built:
 		return
@@ -36,86 +50,122 @@ func _build() -> void:
 	_body_root = Node3D.new()
 	_body_root.name = "Body"
 	add_child(_body_root)
+	_lunge = Node3D.new()
+	_lunge.name = "Lunge"
+	_body_root.add_child(_lunge)
 
-	# Cuerpo y barriga
-	_part(_fur_parts, MF.sphere_mesh(0.46, 12, 6), Color.WHITE, Vector3(0, 0.72, 0.03), Vector3.ZERO, Vector3(0.95, 1.0, 1.05), 0.85)
-	_part(_belly_parts, MF.sphere_mesh(0.34, 10, 5), Color.WHITE, Vector3(0, 0.68, -0.2), Vector3.ZERO, Vector3(0.82, 0.95, 0.62), 0.9)
+	# ---- Torso: pecho + cadera ----
+	_part(_fur_parts, MF.sphere_mesh(0.37, 12, 6), Color.WHITE, Vector3(0, 0.66, -0.17), Vector3.ZERO, Vector3(0.98, 0.96, 1.28), 0.85)
+	_part(_fur_parts, MF.sphere_mesh(0.345, 12, 6), Color.WHITE, Vector3(0, 0.675, 0.27), Vector3.ZERO, Vector3(0.98, 0.98, 1.12), 0.85)
+	_part(_belly_parts, MF.sphere_mesh(0.27, 10, 5), Color.WHITE, Vector3(0, 0.54, 0.03), Vector3.ZERO, Vector3(0.82, 0.62, 1.7), 0.9)
+	_part(_belly_parts, MF.sphere_mesh(0.24, 9, 4), Color.WHITE, Vector3(0, 0.68, -0.45), Vector3.ZERO, Vector3(0.95, 0.95, 0.6), 0.9)
+	# Rayas del lomo
+	for i in 4:
+		var zz := -0.34 + float(i) * 0.2
+		var yy := 0.995 - absf(zz + 0.05) * 0.05
+		_part(_accent_parts, MF.sphere_mesh(0.1, 8, 4), Color.WHITE, Vector3(0, yy, zz), Vector3.ZERO, Vector3(1.55 - float(i) * 0.12, 0.2, 0.5), 0.85)
 
-	# Cabeza
-	_part(_fur_parts, MF.sphere_mesh(0.44, 12, 6), Color.WHITE, Vector3(0, 1.3, -0.06), Vector3.ZERO, Vector3(1.05, 0.95, 1.0), 0.85)
+	# ---- Cuello y cabeza ----
+	_neck = Node3D.new()
+	_neck.name = "Neck"
+	_neck.position = Vector3(0, 0.8, -0.42)
+	_lunge.add_child(_neck)
+	_part_to(_neck, _fur_parts, MF.sphere_mesh(0.25, 10, 5), Color.WHITE, Vector3(0, 0.04, -0.08), Vector3(0.3, 0, 0), Vector3(0.95, 1.0, 1.1), 0.85)
 
-	# Orejas (con interior de acento)
-	_part(_fur_parts, MF.cyl_mesh(0.0, 0.18, 0.34, 6), Color.WHITE, Vector3(-0.27, 1.72, -0.02), Vector3(0, 0, 0.3), Vector3.ONE, 0.85)
-	_part(_fur_parts, MF.cyl_mesh(0.0, 0.18, 0.34, 6), Color.WHITE, Vector3(0.27, 1.72, -0.02), Vector3(0, 0, -0.3), Vector3.ONE, 0.85)
-	_part(_accent_parts, MF.cyl_mesh(0.0, 0.095, 0.19, 6), Color.WHITE, Vector3(-0.265, 1.68, -0.09), Vector3(0, 0, 0.3), Vector3.ONE, 0.85)
-	_part(_accent_parts, MF.cyl_mesh(0.0, 0.095, 0.19, 6), Color.WHITE, Vector3(0.265, 1.68, -0.09), Vector3(0, 0, -0.3), Vector3.ONE, 0.85)
-
-	# Hocico y nariz
-	_part(_belly_parts, MF.sphere_mesh(0.13, 8, 4), Color.WHITE, Vector3(-0.075, 1.2, -0.42), Vector3.ZERO, Vector3(1.0, 0.8, 0.6), 0.9)
-	_part(_belly_parts, MF.sphere_mesh(0.13, 8, 4), Color.WHITE, Vector3(0.075, 1.2, -0.42), Vector3.ZERO, Vector3(1.0, 0.8, 0.6), 0.9)
-	var nose := MF.part(_body_root, MF.sphere_mesh(0.05, 6, 3), Color(0.98, 0.48, 0.58), Vector3(0, 1.27, -0.5), Vector3.ZERO, Vector3(1.2, 0.8, 0.8), 0.0)
-	nose.name = "Nose"
-
+	_head = Node3D.new()
+	_head.name = "Head"
+	_head.position = Vector3(0, 0.22, -0.22)
+	_neck.add_child(_head)
+	_part_to(_head, _fur_parts, MF.sphere_mesh(0.32, 12, 6), Color.WHITE, Vector3.ZERO, Vector3.ZERO, Vector3(1.08, 0.95, 0.98), 0.85)
+	# Mejillas esponjosas
+	for sx in [-1.0, 1.0]:
+		_part_to(_head, _fur_parts, MF.sphere_mesh(0.16, 8, 4), Color.WHITE, Vector3(0.235 * float(sx), -0.1, -0.05), Vector3.ZERO, Vector3(0.85, 0.72, 0.85), 0.85)
+	# Orejas
+	for sx in [-1.0, 1.0]:
+		var fx := float(sx)
+		_part_to(_head, _fur_parts, MF.cyl_mesh(0.0, 0.155, 0.32, 6), Color.WHITE, Vector3(0.205 * fx, 0.37, 0.02), Vector3(0, 0, -0.3 * fx), Vector3.ONE, 0.85)
+		_part_to(_head, _accent_parts, MF.cyl_mesh(0.0, 0.08, 0.18, 6), Color.WHITE, Vector3(0.198 * fx, 0.345, -0.055), Vector3(0, 0, -0.3 * fx), Vector3.ONE, 0.85)
+	# Hocico, nariz y barbilla
+	for sx in [-1.0, 1.0]:
+		_part_to(_head, _belly_parts, MF.sphere_mesh(0.105, 8, 4), Color.WHITE, Vector3(0.062 * float(sx), -0.075, -0.285), Vector3.ZERO, Vector3(1.0, 0.8, 0.74), 0.9)
+	_part_to(_head, _belly_parts, MF.sphere_mesh(0.1, 8, 4), Color.WHITE, Vector3(0, -0.15, -0.235), Vector3.ZERO, Vector3(1.0, 0.6, 0.8), 0.9)
+	MF.part(_head, MF.sphere_mesh(0.05, 6, 3), Color(0.98, 0.46, 0.56), Vector3(0, -0.02, -0.355), Vector3.ZERO, Vector3(1.25, 0.82, 0.8), 0.0).name = "Nose"
 	# Ojos y pupilas
 	for sx in [-1.0, 1.0]:
-		_part(_eye_parts, MF.sphere_mesh(0.105, 8, 5), Color.WHITE, Vector3(0.175 * sx, 1.37, -0.39), Vector3.ZERO, Vector3(0.85, 1.1, 0.45), 0.35)
-		var pupil := MF.part(_body_root, MF.sphere_mesh(0.05, 6, 3), Color(0.07, 0.05, 0.12), Vector3(0.175 * sx, 1.37, -0.443), Vector3.ZERO, Vector3(0.7, 1.25, 0.4), 0.0, true)
+		var ex := 0.15 * float(sx)
+		_part_to(_head, _eye_parts, MF.sphere_mesh(0.098, 8, 5), Color.WHITE, Vector3(ex, 0.06, -0.268), Vector3.ZERO, Vector3(0.88, 1.12, 0.5), 0.3)
+		var pupil := MF.part(_head, MF.sphere_mesh(0.05, 6, 3), Color(0.07, 0.05, 0.12), Vector3(ex, 0.06, -0.312), Vector3.ZERO, Vector3(0.7, 1.25, 0.4), 0.0, true)
 		pupil.name = "Pupil"
-		MF.part(_body_root, MF.sphere_mesh(0.02, 6, 3), Color.WHITE, Vector3(0.155 * sx, 1.41, -0.47), Vector3.ZERO, Vector3.ONE, 0.0, true)
-
+		MF.part(_head, MF.sphere_mesh(0.02, 6, 3), Color.WHITE, Vector3(ex - 0.02 * float(sx), 0.1, -0.335), Vector3.ZERO, Vector3.ONE, 0.0, true)
 	# Bigotes
 	for sx in [-1.0, 1.0]:
-		_part(_belly_parts, MF.box_mesh(Vector3(0.24, 0.016, 0.016)), Color.WHITE, Vector3(0.37 * sx, 1.25, -0.35), Vector3(0, 0, 0.14 * sx), Vector3.ONE, 0.9)
-		_part(_belly_parts, MF.box_mesh(Vector3(0.22, 0.016, 0.016)), Color.WHITE, Vector3(0.36 * sx, 1.18, -0.36), Vector3(0, 0, -0.08 * sx), Vector3.ONE, 0.9)
+		var fx2 := float(sx)
+		_part_to(_head, _belly_parts, MF.box_mesh(Vector3(0.26, 0.015, 0.015)), Color.WHITE, Vector3(0.32 * fx2, -0.04, -0.25), Vector3(0, 0.1 * fx2, 0.14 * fx2), Vector3.ONE, 0.9)
+		_part_to(_head, _belly_parts, MF.box_mesh(Vector3(0.24, 0.015, 0.015)), Color.WHITE, Vector3(0.31 * fx2, -0.1, -0.25), Vector3(0, 0.1 * fx2, -0.08 * fx2), Vector3.ONE, 0.9)
+	# Rayas de la frente
+	_part_to(_head, _accent_parts, MF.sphere_mesh(0.1, 8, 4), Color.WHITE, Vector3(0, 0.285, 0.0), Vector3.ZERO, Vector3(0.42, 0.22, 1.1), 0.85)
+	for sx in [-1.0, 1.0]:
+		_part_to(_head, _accent_parts, MF.sphere_mesh(0.1, 8, 4), Color.WHITE, Vector3(0.14 * float(sx), 0.265, 0.0), Vector3(0, 0, -0.35 * float(sx)), Vector3(0.4, 0.2, 0.98), 0.85)
 
-	# Rayas de acento en cabeza y lomo
-	_part(_accent_parts, MF.sphere_mesh(0.1, 8, 4), Color.WHITE, Vector3(0, 1.73, -0.02), Vector3.ZERO, Vector3(0.42, 0.22, 1.15), 0.85)
-	_part(_accent_parts, MF.sphere_mesh(0.1, 8, 4), Color.WHITE, Vector3(-0.14, 1.7, -0.02), Vector3(0, 0, 0.35), Vector3(0.4, 0.2, 1.0), 0.85)
-	_part(_accent_parts, MF.sphere_mesh(0.1, 8, 4), Color.WHITE, Vector3(0.14, 1.7, -0.02), Vector3(0, 0, -0.35), Vector3(0.4, 0.2, 1.0), 0.85)
-	_part(_accent_parts, MF.sphere_mesh(0.1, 8, 4), Color.WHITE, Vector3(0, 1.03, 0.34), Vector3(-0.5, 0, 0), Vector3(1.25, 0.25, 0.7), 0.85)
-	_part(_accent_parts, MF.sphere_mesh(0.1, 8, 4), Color.WHITE, Vector3(0, 0.86, 0.44), Vector3(-0.6, 0, 0), Vector3(1.35, 0.25, 0.65), 0.85)
-	_part(_accent_parts, MF.sphere_mesh(0.1, 8, 4), Color.WHITE, Vector3(0, 0.69, 0.47), Vector3(-0.7, 0, 0), Vector3(1.2, 0.25, 0.6), 0.85)
-
-	# Patas: FL, FR, BL, BR (pivotes en la cadera)
+	# ---- Cuatro patas con articulación (hombro/cadera -> codo/rodilla -> pata) ----
+	# Pares diagonales: FL+BR y FR+BL.
 	var leg_defs := [
-		Vector3(-0.2, 0.44, -0.18), Vector3(0.2, 0.44, -0.18),
-		Vector3(-0.23, 0.44, 0.24), Vector3(0.23, 0.44, 0.24),
+		{"x": -0.235, "z": -0.33, "front": true, "phase": 0.0},
+		{"x": 0.235, "z": -0.33, "front": true, "phase": PI},
+		{"x": -0.23, "z": 0.34, "front": false, "phase": PI},
+		{"x": 0.23, "z": 0.34, "front": false, "phase": 0.0},
 	]
-	for p in leg_defs:
-		var pivot := Node3D.new()
-		pivot.position = p
-		_body_root.add_child(pivot)
-		_part_to(pivot, _fur_parts, MF.cyl_mesh(0.105, 0.125, 0.42, 8), Color.WHITE, Vector3(0, -0.21, 0), Vector3.ZERO, Vector3.ONE, 0.85)
-		_part_to(pivot, _belly_parts, MF.sphere_mesh(0.13, 8, 4), Color.WHITE, Vector3(0, -0.42, -0.03), Vector3.ZERO, Vector3(1.0, 0.6, 1.25), 0.9)
-		_legs.append(pivot)
+	for d in leg_defs:
+		var ld: Dictionary = d
+		var lx := float(ld["x"])
+		var lz := float(ld["z"])
+		var upper := Node3D.new()
+		upper.name = "LegUpper"
+		upper.position = Vector3(lx, 0.62, lz)
+		_lunge.add_child(upper)
+		_part_to(upper, _fur_parts, MF.cyl_mesh(0.118, 0.095, 0.3, 8), Color.WHITE, Vector3(0, -0.14, 0), Vector3.ZERO, Vector3.ONE, 0.85)
+		var lower := Node3D.new()
+		lower.name = "LegLower"
+		lower.position = Vector3(0, -0.27, 0)
+		upper.add_child(lower)
+		_part_to(lower, _fur_parts, MF.cyl_mesh(0.09, 0.1, 0.28, 8), Color.WHITE, Vector3(0, -0.13, 0), Vector3.ZERO, Vector3.ONE, 0.85)
+		_part_to(lower, _belly_parts, MF.sphere_mesh(0.115, 8, 4), Color.WHITE, Vector3(0, -0.28, -0.035), Vector3.ZERO, Vector3(1.0, 0.62, 1.3), 0.9)
+		_legs.append({"upper": upper, "lower": lower, "phase": float(ld["phase"]), "front": bool(ld["front"])})
+		if bool(ld["front"]):
+			if lx < 0.0:
+				_front_left_lower = lower
+			else:
+				_front_right_lower = lower
 
-	# Cola
-	_tail = Node3D.new()
-	_tail.position = Vector3(0, 0.76, 0.46)
-	_body_root.add_child(_tail)
-	for i in 5:
+	# ---- Cola en cadena ----
+	var tail_root := Node3D.new()
+	tail_root.name = "Tail"
+	tail_root.position = Vector3(0, 0.84, 0.58)
+	_lunge.add_child(tail_root)
+	var parent_seg: Node3D = tail_root
+	for i in 6:
 		var fi := float(i)
-		var r := 0.115 - 0.012 * fi
-		var pos := Vector3(0, 0.05 * fi + 0.035 * fi * fi, 0.1 * fi + 0.05 * fi * fi)
-		var arr: Array = _accent_parts if i == 4 else _fur_parts
-		_part_to(_tail, arr, MF.sphere_mesh(r, 8, 4), Color.WHITE, pos, Vector3.ZERO, Vector3.ONE, 0.85)
+		var seg := Node3D.new()
+		seg.name = "TailSeg%d" % i
+		seg.position = Vector3.ZERO if i == 0 else Vector3(0, 0, 0.135)
+		seg.rotation.x = -0.62 if i == 0 else -0.2
+		parent_seg.add_child(seg)
+		var r := 0.105 - 0.008 * fi
+		var arr: Array = _accent_parts if i >= 4 else _fur_parts
+		_part_to(seg, arr, MF.sphere_mesh(r, 8, 4), Color.WHITE, Vector3(0, 0, 0.07), Vector3.ZERO, Vector3(1.0, 1.0, 1.3), 0.85)
+		_tail_segs.append({"node": seg, "base_x": -0.62 if i == 0 else -0.2})
+		parent_seg = seg
 
-	# Patas delanteras con pivotes para armas
-	_paw_r = Node3D.new()
-	_paw_r.position = Vector3(0.3, 0.9, -0.22)
-	_body_root.add_child(_paw_r)
+	# ---- Pivote del arma (en la boca) ----
 	_weapon_pivot = Node3D.new()
-	_weapon_pivot.position = Vector3(0.1, -0.08, 0.02)
-	_weapon_pivot.rotation = _rest
-	_paw_r.add_child(_weapon_pivot)
-
-	_paw_l = Node3D.new()
-	_paw_l.position = Vector3(-0.3, 0.9, -0.22)
-	_body_root.add_child(_paw_l)
+	_weapon_pivot.name = "WeaponPivot"
+	_weapon_pivot.position = Vector3(0.13, -0.115, -0.3)
+	_weapon_pivot.rotation = _rest_rot
+	_head.add_child(_weapon_pivot)
 
 
 func _part(list_arr: Array, mesh: Mesh, color: Color, pos: Vector3, rot: Vector3, scl: Vector3, rough: float, _unused: float = 0.0) -> MeshInstance3D:
-	return _part_to(_body_root, list_arr, mesh, color, pos, rot, scl, rough)
+	return _part_to(_lunge, list_arr, mesh, color, pos, rot, scl, rough)
 
 
 func _part_to(parent: Node, list_arr: Array, mesh: Mesh, color: Color, pos: Vector3, rot: Vector3, scl: Vector3, rough: float) -> MeshInstance3D:
@@ -130,6 +180,7 @@ func _part_to(parent: Node, list_arr: Array, mesh: Mesh, color: Color, pos: Vect
 	return mi
 
 
+# ================================================================== ASPECTO ====
 ## Aplica el aspecto de un gato del catálogo.
 func set_skin(skin: Dictionary) -> void:
 	var fur: Color = skin.get("fur", Color(0.98, 0.62, 0.24))
@@ -149,37 +200,44 @@ func _apply(list_arr: Array, color: Color, emission: float, rough: float) -> voi
 			(mi as MeshInstance3D).material_override = MF.std_mat(color, emission, rough)
 
 
-## Construye el arma equipada (se muestra en la pata derecha; las garras también en la izquierda).
+## Construye el arma equipada: espada en la boca o garras en ambas patas delanteras.
 func set_weapon(w: Dictionary) -> void:
 	if _weapon_root != null and is_instance_valid(_weapon_root):
 		_weapon_root.queue_free()
 	_weapon_root = null
 	if _claw_l != null and is_instance_valid(_claw_l):
 		_claw_l.queue_free()
+	if _claw_r != null and is_instance_valid(_claw_r):
+		_claw_r.queue_free()
 	_claw_l = null
-	_weapon_pivot.rotation = _rest
-	_weapon_pivot.scale = Vector3.ONE
-	var style := str(w.get("style", "katana"))
+	_claw_r = null
+	_weapon_style = str(w.get("style", "katana"))
 	var blade: Color = w.get("blade", Color(0.86, 0.9, 0.96))
 	var glow: float = float(w.get("glow", 0.0))
-	if style == "claws":
-		_weapon_root = _make_claws(blade, glow)
-		_weapon_pivot.add_child(_weapon_root)
-		_weapon_pivot.position = Vector3(0.06, -0.1, 0.0)
-		_weapon_pivot.rotation = Vector3(-0.2, 0.0, -0.15)
-		_claw_l = _make_claws(blade, glow)
-		_paw_l.add_child(_claw_l)
-		_claw_l.position = Vector3(-0.06, -0.1, 0.0)
-		_claw_l.rotation = Vector3(-0.2, 0.0, 0.15)
-	elif style == "short":
+	_weapon_pivot.rotation = _rest_rot
+	_weapon_pivot.scale = Vector3.ONE
+	if _weapon_style == "claws":
+		if _front_right_lower != null:
+			_claw_r = _make_claws(blade, glow)
+			_front_right_lower.add_child(_claw_r)
+			_claw_r.position = Vector3(0, -0.27, -0.06)
+			_claw_r.rotation = Vector3(deg_to_rad(-96.0), 0.0, -0.08)
+		if _front_left_lower != null:
+			_claw_l = _make_claws(blade, glow)
+			_front_left_lower.add_child(_claw_l)
+			_claw_l.position = Vector3(0, -0.27, -0.06)
+			_claw_l.rotation = Vector3(deg_to_rad(-96.0), 0.0, 0.08)
+		# La empuñadura de la boca queda oculta tras la cabeza
+		_weapon_pivot.scale = Vector3(0.001, 0.001, 0.001)
+	elif _weapon_style == "short":
 		_weapon_root = _make_short(blade, glow)
+		_weapon_root.scale = Vector3.ONE * 0.82
 		_weapon_pivot.add_child(_weapon_root)
-		_weapon_pivot.position = Vector3(0.1, -0.08, 0.02)
 	else:
 		var elite := glow > 0.4
 		_weapon_root = _make_katana(blade, glow, elite)
+		_weapon_root.scale = Vector3.ONE * 0.86
 		_weapon_pivot.add_child(_weapon_root)
-		_weapon_pivot.position = Vector3(0.1, -0.08, 0.02)
 
 
 func _make_katana(blade: Color, glow: float, elite: bool) -> Node3D:
@@ -187,14 +245,14 @@ func _make_katana(blade: Color, glow: float, elite: bool) -> Node3D:
 	root.name = "Katana"
 	var dark := Color(0.14, 0.11, 0.2)
 	var gold := Color(1.0, 0.76, 0.3)
-	MF.part(root, MF.cyl_mesh(0.04, 0.046, 0.36, 8), dark, Vector3(0, 0, 0), Vector3.ZERO, Vector3.ONE, 0.0, 0.6)
+	MF.part(root, MF.cyl_mesh(0.04, 0.046, 0.36, 8), dark, Vector3(0, 0, 0), Vector3.ZERO, Vector3.ONE, 0.0, false, 0.6)
 	MF.part(root, MF.sphere_mesh(0.052, 8, 4), gold, Vector3(0, -0.19, 0), Vector3.ZERO, Vector3.ONE, 0.3)
 	MF.part(root, MF.cyl_mesh(0.125, 0.125, 0.036, 10), gold, Vector3(0, 0.2, 0), Vector3.ZERO, Vector3.ONE, 0.35)
 	var e := 0.15 + glow * 2.6
-	MF.part(root, MF.box_mesh(Vector3(0.075, 1.12, 0.024)), blade, Vector3(0, 0.79, 0), Vector3.ZERO, Vector3.ONE, e, 0.25)
-	MF.part(root, MF.cyl_mesh(0.0, 0.045, 0.17, 4), blade, Vector3(0, 1.43, 0), Vector3(0, deg_to_rad(45.0), 0), Vector3(0.95, 1.0, 0.32), e, 0.25)
+	MF.part(root, MF.box_mesh(Vector3(0.075, 1.12, 0.024)), blade, Vector3(0, 0.79, 0), Vector3.ZERO, Vector3.ONE, e, false, 0.25)
+	MF.part(root, MF.cyl_mesh(0.0, 0.045, 0.17, 4), blade, Vector3(0, 1.43, 0), Vector3(0, deg_to_rad(45.0), 0), Vector3(0.95, 1.0, 0.32), e, false, 0.25)
 	if elite:
-		MF.part(root, MF.box_mesh(Vector3(0.03, 1.05, 0.034)), blade, Vector3(0.03, 0.78, 0), Vector3.ZERO, Vector3.ONE, e + 1.4, 0.25)
+		MF.part(root, MF.box_mesh(Vector3(0.03, 1.05, 0.034)), blade, Vector3(0.03, 0.78, 0), Vector3.ZERO, Vector3.ONE, e + 1.4, false, 0.25)
 		MF.part(root, MF.torus_mesh(0.1, 0.14, 12, 4), blade, Vector3(0, 0.2, 0), Vector3(deg_to_rad(90.0), 0, 0), Vector3.ONE, 1.5 + glow)
 	return root
 
@@ -202,61 +260,129 @@ func _make_katana(blade: Color, glow: float, elite: bool) -> Node3D:
 func _make_short(blade: Color, glow: float) -> Node3D:
 	var root := Node3D.new()
 	root.name = "ShortSword"
-	MF.part(root, MF.cyl_mesh(0.04, 0.046, 0.28, 8), Color(0.3, 0.18, 0.12), Vector3(0, 0, 0), Vector3.ZERO, Vector3.ONE, 0.0, 0.6)
+	MF.part(root, MF.cyl_mesh(0.04, 0.046, 0.28, 8), Color(0.3, 0.18, 0.12), Vector3(0, 0, 0), Vector3.ZERO, Vector3.ONE, 0.0, false, 0.6)
 	MF.part(root, MF.sphere_mesh(0.05, 8, 4), Color(0.95, 0.72, 0.3), Vector3(0, -0.15, 0), Vector3.ZERO, Vector3.ONE, 0.3)
 	MF.part(root, MF.cyl_mesh(0.15, 0.15, 0.05, 8), Color(0.95, 0.72, 0.3), Vector3(0, 0.155, 0), Vector3.ZERO, Vector3.ONE, 0.3)
 	var e := 0.2 + glow * 2.4
-	MF.part(root, MF.box_mesh(Vector3(0.14, 0.78, 0.032)), blade, Vector3(0, 0.58, 0), Vector3.ZERO, Vector3.ONE, e, 0.3)
-	MF.part(root, MF.cyl_mesh(0.0, 0.075, 0.2, 4), blade, Vector3(0, 1.07, 0), Vector3(0, deg_to_rad(45.0), 0), Vector3(1.0, 1.0, 0.26), e, 0.3)
+	MF.part(root, MF.box_mesh(Vector3(0.14, 0.78, 0.032)), blade, Vector3(0, 0.58, 0), Vector3.ZERO, Vector3.ONE, e, false, 0.3)
+	MF.part(root, MF.cyl_mesh(0.0, 0.075, 0.2, 4), blade, Vector3(0, 1.07, 0), Vector3(0, deg_to_rad(45.0), 0), Vector3(1.0, 1.0, 0.26), e, false, 0.3)
 	return root
 
 
 func _make_claws(blade: Color, glow: float) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Claws"
-	MF.part(root, MF.cyl_mesh(0.085, 0.1, 0.14, 8), Color(0.22, 0.16, 0.3), Vector3(0, 0, 0), Vector3.ZERO, Vector3.ONE, 0.0, 0.7)
+	MF.part(root, MF.cyl_mesh(0.085, 0.1, 0.14, 8), Color(0.22, 0.16, 0.3), Vector3(0, 0, 0), Vector3.ZERO, Vector3.ONE, 0.0, false, 0.7)
 	var e := 0.4 + glow * 2.2
 	for i in 3:
 		var x := (float(i) - 1.0) * 0.07
-		MF.part(root, MF.cyl_mesh(0.0, 0.045, 0.46, 5), blade, Vector3(x, 0.28, -0.1), Vector3(deg_to_rad(-42.0), 0, (float(i) - 1.0) * -0.12), Vector3.ONE, e, 0.25)
+		MF.part(root, MF.cyl_mesh(0.0, 0.045, 0.46, 5), blade, Vector3(x, 0.28, -0.1), Vector3(deg_to_rad(-42.0), 0, (float(i) - 1.0) * -0.12), Vector3.ONE, e, false, 0.25)
 	return root
 
 
+# ================================================================= ANIMACIÓN ====
 func set_moving(moving: bool) -> void:
 	_moving = moving
+
+
+func set_swimming(swimming: bool) -> void:
+	_swimming = swimming
+
+
+func set_airborne(airborne: bool) -> void:
+	_airborne = airborne
 
 
 func blink(duration: float) -> void:
 	_blink = duration
 
 
+## Pequeño estirón al saltar (se llama justo al despegar).
+func play_jump() -> void:
+	_jump_timer = JUMP_SQUASH_TIME
+
+
+## Ataque con espada (en la boca) o con las dos garras delanteras.
 func play_attack() -> void:
 	if _attack_tw != null and _attack_tw.is_valid():
 		_attack_tw.kill()
-	var style := ""
-	if _weapon_root != null and is_instance_valid(_weapon_root):
-		style = _weapon_root.name
-	if style == "Claws":
+	if _weapon_style == "claws":
+		_attack_timer = 0.34
+		var fl_upper: Node3D = _legs[0]["upper"]
+		var fr_upper: Node3D = _legs[1]["upper"]
+		var fl_lower: Node3D = _legs[0]["lower"]
+		var fr_lower: Node3D = _legs[1]["lower"]
 		_attack_tw = create_tween()
-		_attack_tw.set_parallel(true)
-		_attack_tw.tween_property(_weapon_pivot, "rotation:z", 0.9, 0.1).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_attack_tw.tween_property(_paw_l, "rotation:z", -0.95, 0.1).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_attack_tw.chain().tween_property(_weapon_pivot, "rotation:z", -0.15, 0.16)
-		_attack_tw.parallel().tween_property(_paw_l, "rotation:z", 0.0, 0.16)
+		# Zarpazo derecho
+		_attack_tw.tween_property(fr_upper, "rotation:x", 0.85, 0.06).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_attack_tw.parallel().tween_property(_lunge, "rotation:y", -0.3, 0.06)
+		_attack_tw.parallel().tween_property(_neck, "rotation:y", -0.25, 0.06)
+		_attack_tw.chain().tween_property(fr_upper, "rotation:x", -1.0, 0.09).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_attack_tw.parallel().tween_property(fr_lower, "rotation:x", 0.3, 0.09)
+		_attack_tw.parallel().tween_property(_lunge, "rotation:y", -0.45, 0.09)
+		_attack_tw.parallel().tween_property(_lunge, "position:z", -0.26, 0.09)
+		_attack_tw.parallel().tween_property(_neck, "rotation:y", 0.35, 0.09)
+		# Zarpazo izquierdo
+		_attack_tw.chain().tween_property(fl_upper, "rotation:x", 0.85, 0.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_attack_tw.parallel().tween_property(fr_upper, "rotation:x", 0.0, 0.07)
+		_attack_tw.parallel().tween_property(fr_lower, "rotation:x", 0.0, 0.07)
+		_attack_tw.chain().tween_property(fl_upper, "rotation:x", -1.0, 0.09).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_attack_tw.parallel().tween_property(fl_lower, "rotation:x", 0.3, 0.09)
+		_attack_tw.parallel().tween_property(_lunge, "rotation:y", 0.4, 0.09)
+		_attack_tw.parallel().tween_property(_lunge, "position:z", -0.32, 0.09)
+		_attack_tw.parallel().tween_property(_neck, "rotation:y", -0.3, 0.09)
+		# Recuperación
+		_attack_tw.chain().tween_property(_lunge, "rotation:y", 0.0, 0.15)
+		_attack_tw.parallel().tween_property(_lunge, "position:z", 0.0, 0.15)
+		_attack_tw.parallel().tween_property(_neck, "rotation:y", 0.0, 0.15)
+		_attack_tw.parallel().tween_property(fl_upper, "rotation:x", 0.0, 0.15)
+		_attack_tw.parallel().tween_property(fr_upper, "rotation:x", 0.0, 0.15)
+		_attack_tw.parallel().tween_property(fl_lower, "rotation:x", 0.0, 0.15)
+		_attack_tw.parallel().tween_property(fr_lower, "rotation:x", 0.0, 0.15)
 		return
-	_weapon_pivot.rotation = Vector3(-0.45, 0.0, -1.35)
+	# ---- Espada en la boca: anticipación -> tajo diagonal -> recuperación ----
+	_attack_timer = 0.5
+	_weapon_pivot.rotation = _rest_rot
+	_neck.rotation = Vector3.ZERO
+	_head.rotation = Vector3.ZERO
+	_lunge.position = Vector3.ZERO
+	_lunge.rotation = Vector3.ZERO
 	_attack_tw = create_tween()
-	_attack_tw.tween_property(_weapon_pivot, "rotation", Vector3(-0.45, 0.0, 1.15), 0.13).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_attack_tw.tween_property(_weapon_pivot, "rotation", _rest, 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# 1) Anticipación: se agacha, gira la cabeza a la derecha y alza la hoja
+	_attack_tw.set_parallel(true)
+	_attack_tw.tween_property(_neck, "rotation", Vector3(0.4, 0.55, 0.0), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_attack_tw.tween_property(_weapon_pivot, "rotation", Vector3(0.5, 0.35, -1.3), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_attack_tw.tween_property(_lunge, "position", Vector3(0.0, -0.07, 0.13), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_attack_tw.tween_property(_lunge, "rotation", Vector3(0.06, -0.32, -0.12), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	# 2) Tajo: se lanza hacia delante y la hoja cruza en diagonal
+	_attack_tw.chain().set_parallel(true)
+	_attack_tw.tween_property(_neck, "rotation", Vector3(-0.28, -0.72, 0.1), 0.13).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_attack_tw.tween_property(_weapon_pivot, "rotation", Vector3(-0.95, -0.5, 1.3), 0.13).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_attack_tw.tween_property(_lunge, "position", Vector3(0.0, 0.07, -0.4), 0.13).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_attack_tw.tween_property(_lunge, "rotation", Vector3(0.12, 0.34, 0.2), 0.13).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	# 3) Pausa breve y vuelta a la pose de reposo
+	_attack_tw.chain().tween_interval(0.07)
+	_attack_tw.chain().set_parallel(true)
+	_attack_tw.tween_property(_neck, "rotation", Vector3.ZERO, 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_attack_tw.tween_property(_weapon_pivot, "rotation", _rest_rot, 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_attack_tw.tween_property(_lunge, "position", Vector3.ZERO, 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_attack_tw.tween_property(_lunge, "rotation", Vector3.ZERO, 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
+## Saltito de alegría (victoria, subir de nivel).
 func celebrate() -> void:
-	if _kitsune_tw != null and _kitsune_tw.is_valid():
-		_kitsune_tw.kill()
-	_kitsune_tw = create_tween()
-	_kitsune_tw.set_loops(3)
-	_kitsune_tw.tween_property(_body_root, "scale", Vector3(1.08, 0.92, 1.08), 0.18).set_trans(Tween.TRANS_SINE)
-	_kitsune_tw.tween_property(_body_root, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_SINE)
+	if _celebration_tw != null and _celebration_tw.is_valid():
+		_celebration_tw.kill()
+	_celebration_tw = create_tween()
+	_celebration_tw.set_loops(3)
+	_celebration_tw.tween_property(_lunge, "position:y", 0.42, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_celebration_tw.tween_property(_lunge, "position:y", 0.0, 0.2).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	_celebration_tw.tween_callback(_reset_lunge_y)
+
+
+func _reset_lunge_y() -> void:
+	if _attack_timer <= 0.0 and _lunge != null:
+		_lunge.position.y = 0.0
 
 
 func _process(delta: float) -> void:
@@ -266,22 +392,67 @@ func _process(delta: float) -> void:
 		_body_root.visible = int(_blink * 16.0) % 2 == 0
 	else:
 		_body_root.visible = true
-	if _body_root.visible == false:
+	if not _body_root.visible:
 		return
-	_move_blend = move_toward(_move_blend, 1.0 if _moving else 0.0, delta * 6.0)
-	var speed := lerpf(2.2, 11.0, _move_blend)
-	var bob := absf(sin(_t * speed)) * lerpf(0.022, 0.075, _move_blend)
-	_body_root.position.y = bob
-	_body_root.rotation.x = lerpf(0.0, 0.1, _move_blend) + sin(_t * speed * 0.5) * 0.02
-	if _kitsune_tw == null or not _kitsune_tw.is_running():
-		if _body_root.scale != Vector3.ONE and _move_blend < 0.05:
-			_body_root.scale = Vector3.ONE
-	var dirs := [1.0, -1.0, -1.0, 1.0]
-	for i in _legs.size():
-		var target: float = sin(_t * speed) * 0.65 * float(dirs[i]) * _move_blend
-		(_legs[i] as Node3D).rotation.x = lerpf((_legs[i] as Node3D).rotation.x, target, clampf(delta * 18.0, 0.0, 1.0))
-	_tail.rotation.y = sin(_t * 2.6) * 0.45
-	_tail.rotation.x = sin(_t * 1.9) * 0.1
-	# Respiración sutil de la cabeza (las orejas y el hocico son hijos de Body, así que basta la escala)
-	if _move_blend < 0.05:
-		_body_root.scale = Vector3(1.0 + sin(_t * 2.2) * 0.012, 1.0 - sin(_t * 2.2) * 0.012, 1.0 + sin(_t * 2.2) * 0.012)
+	if _attack_timer > 0.0:
+		_attack_timer = maxf(0.0, _attack_timer - delta)
+	if _jump_timer > 0.0:
+		_jump_timer = maxf(0.0, _jump_timer - delta)
+
+	var want_move := 1.0 if (_moving or _swimming) else 0.0
+	_move_blend = move_toward(_move_blend, want_move, delta * 6.0)
+	var speed := lerpf(2.2, 10.5, _move_blend) * (1.3 if _swimming else 1.0)
+
+	# ---- Cuerpo: respiración, balanceo y estirón al saltar ----
+	var bob := absf(sin(_t * speed)) * lerpf(0.014, 0.062, _move_blend)
+	if _swimming:
+		bob = sin(_t * 4.6) * 0.045 + 0.03
+	if _attack_timer <= 0.0 and not (_celebration_tw != null and _celebration_tw.is_running()):
+		_body_root.position.y = bob
+		_body_root.rotation.x = lerpf(0.0, 0.035, _move_blend) + sin(_t * speed * 0.5) * 0.014
+		_body_root.rotation.z = sin(_t * speed) * 0.04 * _move_blend
+	var squash := 1.0
+	if _jump_timer > 0.0:
+		var k := _jump_timer / JUMP_SQUASH_TIME
+		squash = 1.0 + 0.12 * sin(k * PI)
+	elif _airborne:
+		squash = 1.04
+	_body_root.scale = _body_root.scale.lerp(Vector3(1.0 / sqrt(squash), squash, 1.0 / sqrt(squash)), clampf(delta * 18.0, 0.0, 1.0))
+
+	# ---- Cabeza: asentimiento al caminar (el cuello lo controla el ataque) ----
+	if _attack_timer <= 0.0:
+		_head.rotation.x = sin(_t * 2.1) * 0.045 + sin(_t * speed) * 0.035 * _move_blend
+		_head.rotation.z = sin(_t * 1.3) * 0.03
+
+	# ---- Patas: trote diagonal, salto, nado o reposo ----
+	if _attack_timer <= 0.0:
+		for leg in _legs:
+			var ld: Dictionary = leg
+			var upper: Node3D = ld["upper"]
+			var lower: Node3D = ld["lower"]
+			var phase := float(ld["phase"])
+			var front := bool(ld["front"])
+			var target_u := 0.0
+			var target_l := 0.0
+			if _swimming:
+				target_u = sin(_t * 9.5 + phase) * 0.8
+				target_l = 0.25 + sin(_t * 9.5 + phase + 1.1) * 0.35
+			elif _airborne:
+				target_u = 0.7 if front else -0.72
+				target_l = -0.55 if front else -0.15
+			elif _move_blend > 0.01:
+				var amp := lerpf(0.16, 0.62, _move_blend)
+				var sw := sin(_t * speed + phase)
+				target_u = sw * amp * (1.0 if front else 0.9)
+				target_l = maxf(0.0, -sin(_t * speed + phase + 0.55)) * 0.9 * _move_blend
+			upper.rotation.x = lerpf(upper.rotation.x, target_u, clampf(delta * 17.0, 0.0, 1.0))
+			lower.rotation.x = lerpf(lower.rotation.x, target_l, clampf(delta * 17.0, 0.0, 1.0))
+
+	# ---- Cola: vaivén con onda ----
+	for i in _tail_segs.size():
+		var td: Dictionary = _tail_segs[i]
+		var seg: Node3D = td["node"]
+		var base_x := float(td["base_x"])
+		var fi := float(i)
+		seg.rotation.x = base_x + sin(_t * 1.7 - fi * 0.45) * 0.07
+		seg.rotation.y = sin(_t * (2.6 + _move_blend * 1.6) - fi * 0.55) * (0.1 + 0.1 * fi) * (1.0 + _move_blend * 0.35)

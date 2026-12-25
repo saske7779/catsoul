@@ -102,7 +102,7 @@ func _build_3d() -> void:
 	_cam.position = Vector3(0.25, 2.15, 7.4)
 	_cam.current = true
 	_vp.add_child(_cam)
-	_cam.look_at(Vector3(1.75, 1.5, 0.0))
+	_cam.look_at(Vector3(1.75, 1.35, 0.0))
 
 	# ---- Escenario: una pequeña colina lunar con pedestal ----
 	var world := Node3D.new()
@@ -505,7 +505,7 @@ func _process(delta: float) -> void:
 				n.position.y = float(fd["base"]) + sin(_time * float(fd["speed"]) + float(fd["phase"])) * float(fd["amp"])
 	if _cam != null:
 		_cam.position.y = 2.15 + sin(_time * 0.55) * 0.07
-		_cam.look_at(Vector3(1.75, 1.5, 0.0))
+		_cam.look_at(Vector3(1.75, 1.35, 0.0))
 
 
 func _unhandled_input(event: InputEvent) -> void:

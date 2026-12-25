@@ -59,7 +59,7 @@ func _ready() -> void:
 	]:
 		if not ResourceLoader.exists(req2):
 			failures.append("Falta audio: %s" % req2)
-	for sfx in ["attack", "damage", "buy", "portal", "chest", "click", "dodge", "victory", "levelup"]:
+	for sfx in ["attack", "damage", "buy", "portal", "chest", "click", "dodge", "victory", "levelup", "jump", "splash"]:
 		var req3 := "res://assets/audio/sfx/%s.ogg" % sfx
 		if not ResourceLoader.exists(req3):
 			failures.append("Falta audio: %s" % req3)

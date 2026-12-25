@@ -246,6 +246,15 @@ func weapon_stats() -> Dictionary:
 	return Catalog.weapon(equipped_weapon)
 
 
+## Multiplicadores (los sobrescriben las mascotas y la comida en versiones posteriores).
+func speed_multiplier() -> float:
+	return 1.0
+
+
+func damage_multiplier() -> float:
+	return 1.0
+
+
 func skin_data() -> Dictionary:
 	return Catalog.skin(equipped_skin)
 

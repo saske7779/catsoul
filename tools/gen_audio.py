@@ -491,6 +491,30 @@ def make_levelup():
     return normalize(fade_edges(buf, 2.0, 80.0), 0.8)
 
 
+def make_jump():
+    buf = new_buf(0.34)
+    # Salto felino: pequeño "boing" ascendente con aire
+    add_sweep(buf, 0.0, 0.22, 240.0, 760.0, 0.55, decay=4.5, attack=0.006, harms=(1.0, 0.35, 0.12), vib=0.25, vib_hz=24.0, release=0.08)
+    add_sweep(buf, 0.0, 0.18, 520.0, 1320.0, 0.22, decay=8.0, attack=0.004, harms=(1.0, 0.15, 0.0), release=0.06)
+    rng = random.Random(707)
+    add_noise(buf, 0.0, 0.2, 0.18, 11.0, lp=0.55, attack=0.01, rng=rng)
+    return normalize(fade_edges(buf, 2.0, 45.0), 0.72)
+
+
+def make_splash():
+    buf = new_buf(0.62)
+    rng = random.Random(808)
+    # Chapoteo: ráfaga de ruido filtrado + burbujas que caen
+    add_noise(buf, 0.0, 0.42, 0.8, 6.5, lp=0.55, attack=0.008, rng=rng)
+    add_noise(buf, 0.05, 0.35, 0.42, 5.0, lp=0.3, attack=0.02, rng=rng)
+    add_sweep(buf, 0.0, 0.26, 620.0, 180.0, 0.34, decay=8.0, attack=0.008, harms=(1.0, 0.3, 0.0), release=0.08)
+    for i in range(7):
+        t0 = 0.06 + i * 0.05 + rng.uniform(0.0, 0.02)
+        f = rng.uniform(900.0, 2200.0)
+        add_sweep(buf, t0, 0.09, f, f * 1.7, 0.12, decay=14.0, attack=0.004, harms=(1.0, 0.1, 0.0), release=0.03)
+    return normalize(fade_edges(buf, 4.0, 60.0), 0.78)
+
+
 # =================================================================== MAIN ====
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else "all"
@@ -513,6 +537,8 @@ def main():
             ("sfx", "dodge", make_dodge),
             ("sfx", "victory", make_victory),
             ("sfx", "levelup", make_levelup),
+            ("sfx", "jump", make_jump),
+            ("sfx", "splash", make_splash),
         ]
     for kind, name, fn in jobs:
         t0 = time.time()

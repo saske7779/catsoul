@@ -97,7 +97,7 @@ const CHESTS := [
 	{"pos": Vector3(-23.5, 0.0, -13.5), "reward": 30, "zone": "lake"},
 	{"pos": Vector3(36.0, 0.0, -34.0), "reward": 40, "zone": "ruins"},
 	{"pos": Vector3(-30.0, 0.0, 26.0), "reward": 25, "zone": "forest"},
-	{"pos": Vector3(-11.0, 0.0, -10.0), "reward": 15, "zone": "plaza"},
+	{"pos": Vector3(0.6, 0.0, 13.6), "reward": 15, "zone": "plaza"},
 ]
 
 const TIPS := ["tip_1", "tip_2", "tip_3", "tip_4", "tip_5", "tip_6", "tip_7"]

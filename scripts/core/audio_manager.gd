@@ -3,7 +3,7 @@ extends Node
 ## Todos los audios son OGG Vorbis locales generados proceduralmente.
 
 const MUSIC_NAMES := ["menu", "world", "dungeon"]
-const SFX_NAMES := ["attack", "damage", "buy", "portal", "chest", "click", "dodge", "victory", "levelup"]
+const SFX_NAMES := ["attack", "damage", "buy", "portal", "chest", "click", "dodge", "victory", "levelup", "jump", "splash"]
 const SFX_POOL_SIZE := 10
 
 var _music: Dictionary = {}

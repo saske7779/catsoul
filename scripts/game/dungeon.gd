@@ -198,6 +198,7 @@ func _build_player_and_hud() -> void:
 	hud.setup(player, "dungeon", [], 30.0)
 	hud.attack_pressed.connect(_on_attack_pressed)
 	hud.dodge_pressed.connect(_on_dodge_pressed)
+	hud.jump_pressed.connect(_on_jump_pressed)
 	hud.potion_pressed.connect(_on_potion_pressed)
 	hud.restart_requested.connect(_on_pause_restart)
 	hud.exit_world_requested.connect(_on_pause_world)
@@ -212,6 +213,11 @@ func _on_attack_pressed() -> void:
 func _on_dodge_pressed() -> void:
 	if player != null and player.alive:
 		player.try_dodge()
+
+
+func _on_jump_pressed() -> void:
+	if player != null and player.alive and not _finishing:
+		player.try_jump()
 
 
 func _on_potion_pressed() -> void:
@@ -524,3 +530,5 @@ func _process(delta: float) -> void:
 			player.try_attack()
 		if hud.is_dodge_held():
 			player.try_dodge()
+		if hud.is_jump_held():
+			player.try_jump()

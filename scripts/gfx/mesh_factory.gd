@@ -97,10 +97,10 @@ static func plane_mesh(size: Vector2, subdiv: int = 1) -> PlaneMesh:
 
 
 ## Crea un MeshInstance3D hijo con malla, color y transformación.
-static func part(parent: Node, mesh: Mesh, color: Color, pos: Vector3 = Vector3.ZERO, rot: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE, emission: float = 0.0, unshaded: bool = false) -> MeshInstance3D:
+static func part(parent: Node, mesh: Mesh, color: Color, pos: Vector3 = Vector3.ZERO, rot: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE, emission: float = 0.0, unshaded: bool = false, roughness: float = 0.8) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = std_mat(color, emission, 0.8, 0.0, unshaded)
+	mi.material_override = std_mat(color, emission, roughness, 0.0, unshaded)
 	mi.position = pos
 	mi.rotation = rot
 	mi.scale = scl
